@@ -2,22 +2,28 @@
 
 Find broken links, missing image assets and case mismatches in your static site before you deploy it. Check the generated HTML from GitHub Pages, Cloudflare Pages or any static site generator with Python's standard library. The checker runs offline.
 
-![Static Site Preflight banner](assets/banner.png)
-
 [Sample files](examples/bad-site/) · [Latest release](https://github.com/jayantkjais/static-site-preflight/releases/latest) · [GitHub Actions](https://github.com/jayantkjais/static-site-preflight/actions/workflows/tests.yml)
 
-![Terminal output reporting a wrongly capitalized guide link and an image path outside the deployment prefix.](assets/demo.png)
+## Quick start
 
-Requires Python 3.9 or newer.
+Requires Python 3.9 or newer. Run this from the repository root to check the bundled site as if it were deployed under `/school/`.
 
 ```sh
-python3 static_site_preflight.py examples/site
 python3 static_site_preflight.py --base-path /school/ examples/bad-site
-python3 static_site_preflight.py path/to/build
-python3 static_site_preflight.py --base-path /school/ path/to/build
-python3 static_site_preflight.py --clean-urls path/to/build
-python3 static_site_preflight.py --json --base-path /school/ path/to/build
 ```
+
+<details>
+<summary>See the broken link and image path</summary>
+
+```text
+index.html:5: a href points to a missing local file: 'Guide.html' (matching file on disk: 'guide.html')
+index.html:6: img srcset is outside base path /school/: '/images/cover.webp'
+2 issue(s) found
+```
+
+</details>
+
+Replace `examples/bad-site` with your build directory. The `examples/site` fixture passes the check.
 
 Use `--base-path /repository/` for a GitHub Pages project site at `username.github.io/repository/`. The checker reports root-relative links outside that prefix, such as `/images/logo.png`. Use the actual deployment path for each site. `--clean-urls` also tries `name.html` for extensionless paths. Directory paths resolve to `index.html` by default.
 
