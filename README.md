@@ -2,10 +2,17 @@
 
 Find broken links, missing image assets and case mismatches in your static site before you deploy it. Check the generated HTML from GitHub Pages, Cloudflare Pages or any static site generator with Python's standard library. The checker runs offline.
 
+![Static Site Preflight banner](assets/banner.png)
+
+[Sample files](examples/bad-site/) · [Latest release](https://github.com/jayantkjais/static-site-preflight/releases/latest) · [GitHub Actions](https://github.com/jayantkjais/static-site-preflight/actions/workflows/tests.yml)
+
+![Terminal output reporting a wrongly capitalized guide link and an image path outside the deployment prefix.](assets/demo.png)
+
 Requires Python 3.9 or newer.
 
 ```sh
 python3 static_site_preflight.py examples/site
+python3 static_site_preflight.py --base-path /school/ examples/bad-site
 python3 static_site_preflight.py path/to/build
 python3 static_site_preflight.py --base-path /school/ path/to/build
 python3 static_site_preflight.py --clean-urls path/to/build
