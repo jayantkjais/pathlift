@@ -1,6 +1,6 @@
-# static-site-preflight
+# Static Site Preflight
 
-Check local links and assets in generated static HTML before deploying a site. It uses only the Python standard library and never fetches URLs.
+Find broken links, missing image assets and case mismatches in your static site before you deploy it. Check the generated HTML from GitHub Pages, Cloudflare Pages or any static site generator with Python's standard library. The checker runs offline.
 
 Requires Python 3.9 or newer.
 
@@ -9,12 +9,12 @@ python3 static_site_preflight.py examples/site
 python3 static_site_preflight.py path/to/build
 python3 static_site_preflight.py --base-path /school/ path/to/build
 python3 static_site_preflight.py --clean-urls path/to/build
-python3 -m unittest discover -s tests -v
+python3 static_site_preflight.py --json --base-path /school/ path/to/build
 ```
 
-The optional base path represents the URL prefix where the output directory will be mounted. A local link outside that prefix is reported because this tool cannot verify it against the supplied directory. Use an absolute URL for a link that intentionally points to a separate site. `--clean-urls` also tries `name.html` for extensionless paths; directory paths resolve to `index.html` with or without that option.
+Use `--base-path /repository/` for a GitHub Pages project site at `username.github.io/repository/`. The checker reports root-relative links outside that prefix, such as `/images/logo.png`. Use the actual deployment path for each site. `--clean-urls` also tries `name.html` for extensionless paths. Directory paths resolve to `index.html` by default.
 
-Diagnostics identify the source HTML file and one-based line number. Exit status is `0` for no issues, `1` for broken links, missing anchors, or unreadable HTML, and `2` for invalid arguments or a site directory that cannot be inspected.
+Diagnostics identify the source HTML file and one-based line number. When a missing path has one match with different capitalization, the report shows the spelling on disk. Use `--json` in CI to read the `ok` flag and the `issues` array with `file`, `line` and `message` fields. Exit status is `0` for no issues, `1` for broken links, missing anchors, or unreadable HTML, and `2` for invalid arguments or a site directory that cannot be inspected.
 
 ## What is checked
 
@@ -22,10 +22,17 @@ The tool enumerates regular files without following symlinked files or directori
 
 It reads these HTML attributes:
 
-- `a[href]` and `link[href]`
-- `script[src]`, `img[src]`, `source[src]`, `iframe[src]`, `audio[src]`, `video[src]`, and `video[poster]`
+- Links in `a[href]`, `area[href]` and `link[href]`
+- Assets referenced by `script[src]`, `img[src]`, `source[src]`, `iframe[src]`, `audio[src]`, `video[src]`, `video[poster]`, `track[src]` and `object[data]`
+- Responsive image URLs in `img[srcset]`, `source[srcset]` and `link[imagesrcset]`
 
-Absolute and protocol-relative URLs and other schemes such as `mailto:` and `data:` are ignored. Only local markup attributes are inspected: CSS URLs, `srcset`, JavaScript-generated links, form actions, redirects and HTML `<base>` elements are not evaluated. It does not simulate a web server or check HTTP responses. Browser text-fragment directives and non-UTF-8 percent escapes are not supported. URL resolution uses Python's `urllib.parse.urljoin`, which is not a complete browser URL parser. A passing result does not guarantee that a deployed site will work.
+The scan covers local markup. Its scope excludes remote URLs, CSS URLs, JavaScript-generated links, form actions, redirects, HTML `<base>` elements, browser text-fragment directives and HTTP responses. The checker extracts image URLs and leaves image descriptor validation to the browser. URL resolution uses Python's `urllib.parse.urljoin` and UTF-8 percent decoding.
+
+Run tests with:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
 
 ## License
 

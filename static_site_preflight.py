@@ -4,6 +4,7 @@
 import argparse
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+import json
 import os
 from pathlib import Path
 import re
@@ -14,15 +15,44 @@ ORIGIN = 'https://static-site-preflight.invalid'
 ATTRIBUTES = {
     'a': ('href',), 'link': ('href',), 'script': ('src',), 'img': ('src',),
     'source': ('src',), 'iframe': ('src',), 'audio': ('src',),
-    'video': ('src', 'poster'),
+    'video': ('src', 'poster'), 'area': ('href',), 'object': ('data',),
+    'track': ('src',),
 }
 BAD_PERCENT = re.compile(r'%(?![0-9a-fA-F]{2})')
+IMAGE_ATTRIBUTES = {'img': 'srcset', 'source': 'srcset', 'link': 'imagesrcset'}
+ASCII_SPACE = '\t\n\f\r '
+SRCSET_URL = re.compile(r'[^\t\n\f\r ]+')
 
 
 @dataclass
 class Page:
     anchors: set = field(default_factory=set)
     references: list = field(default_factory=list)
+
+
+def image_candidates(value):
+    """Extract candidate URLs while keeping commas inside URL tokens."""
+    position = 0
+    while position < len(value):
+        if value[position] in ASCII_SPACE + ',':
+            position += 1
+            continue
+        match = SRCSET_URL.match(value, position)
+        url = match.group()
+        yield url.rstrip(',')
+        position = match.end()
+        if url.endswith(','):
+            continue
+        in_parentheses = False
+        while position < len(value):
+            character = value[position]
+            position += 1
+            if character == '(':
+                in_parentheses = True
+            elif character == ')':
+                in_parentheses = False
+            elif character == ',' and not in_parentheses:
+                break
 
 
 class DocumentParser(HTMLParser):
@@ -36,9 +66,14 @@ class DocumentParser(HTMLParser):
             self.page.anchors.add(attrs['id'])
         if tag == 'a' and attrs.get('name'):
             self.page.anchors.add(attrs['name'])
+        line = self.getpos()[0]
         for attr in ATTRIBUTES.get(tag, ()):
             if attrs.get(attr):
-                self.page.references.append((self.getpos()[0], tag, attr, attrs[attr]))
+                self.page.references.append((line, tag, attr, attrs[attr]))
+        candidates = IMAGE_ATTRIBUTES.get(tag)
+        if candidates and attrs.get(candidates):
+            self.page.references.extend((line, tag, candidates, url)
+                                        for url in image_candidates(attrs[candidates]))
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -69,6 +104,7 @@ def inspect_site(root, base_path='/', clean_urls=False):
         raise ValueError('site directory must exist and must not be a symlink')
 
     files = {}
+    case_index = {}
     def onerror(error):
         raise error
     for directory, dirs, names in os.walk(root, followlinks=False, onerror=onerror):
@@ -79,6 +115,7 @@ def inspect_site(root, base_path='/', clean_urls=False):
                 continue
             relative = path.relative_to(root).as_posix()
             files[relative] = path
+            case_index.setdefault(relative.casefold(), []).append(relative)
 
     pages = {}
     diagnostics = []
@@ -133,7 +170,12 @@ def inspect_site(root, base_path='/', clean_urls=False):
                 candidates.append(relative + '.html')
             target = next((candidate for candidate in candidates if candidate in files), None)
             if target is None:
-                diagnostics.append((name, line, '{} {} points to a missing local file: {!r}'.format(tag, attr, raw)))
+                message = '{} {} points to a missing local file: {!r}'.format(tag, attr, raw)
+                case_matches = [match for candidate in candidates
+                                for match in case_index.get(candidate.casefold(), [])]
+                if len(case_matches) == 1:
+                    message += ' (matching file on disk: {!r})'.format(case_matches[0])
+                diagnostics.append((name, line, message))
             elif fragment and target in pages and fragment not in pages[target].anchors:
                 diagnostics.append((name, line, '{} {} points to a missing anchor in {}: {!r}'.format(tag, attr, target, fragment)))
     return diagnostics
@@ -144,15 +186,22 @@ def main(argv=None):
     parser.add_argument('directory', help='generated site directory')
     parser.add_argument('--base-path', default='/', help='deployment path prefix, e.g. /school/')
     parser.add_argument('--clean-urls', action='store_true', help='also resolve extensionless paths to .html files')
+    parser.add_argument('--json', action='store_true', help='emit a JSON report for build tools')
     args = parser.parse_args(argv)
     try:
         diagnostics = inspect_site(args.directory, args.base_path, args.clean_urls)
     except (OSError, ValueError) as error:
         print('static-site-preflight: {}'.format(error), file=sys.stderr)
         return 2
-    for name, line, message in diagnostics:
-        print('{}:{}: {}'.format(name, line, message))
-    print('{} issue(s) found'.format(len(diagnostics)))
+    if args.json:
+        print(json.dumps({'ok': not diagnostics, 'issues': [
+            {'file': name, 'line': line, 'message': message}
+            for name, line, message in diagnostics
+        ]}, indent=2))
+    else:
+        for name, line, message in diagnostics:
+            print('{}:{}: {}'.format(name, line, message))
+        print('{} issue(s) found'.format(len(diagnostics)))
     return 1 if diagnostics else 0
 
 

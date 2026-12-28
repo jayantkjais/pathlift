@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -39,7 +40,33 @@ class SiteTests(unittest.TestCase):
     def test_case_is_exact_on_case_insensitive_filesystems(self):
         self.put('index.html', '<img src="images/logo.png">')
         self.put('Images/Logo.png', 'x')
-        self.assertIn('missing local file', inspect_site(self.root)[0][2])
+        message = inspect_site(self.root)[0][2]
+        self.assertIn('missing local file', message)
+        self.assertIn("matching file on disk: 'Images/Logo.png'", message)
+
+    def test_responsive_images_use_deployment_path_and_preserve_commas(self):
+        self.put('index.html', '<picture>\n'
+                 '<source srcset="data:image/png;base64,AAAA 1x, images/small,a.png 2x, '
+                 '/images/outside.png 3x">\n'
+                 '<img src="images/small,a.png" srcset="images/small,a.png, images/missing.png 2x">\n'
+                 '</picture>\n'
+                 '<link rel="preload" as="image" imagesrcset="images/small,a.png 300w, images/wide.png 600w">')
+        self.put('images/small,a.png', 'image')
+        issues = inspect_site(self.root, '/school/')
+        self.assertEqual([line for _, line, _ in issues], [2, 3, 5])
+        self.assertIn("source srcset is outside base path /school/: '/images/outside.png'", issues[0][2])
+        self.assertIn("img srcset points to a missing local file: 'images/missing.png'", issues[1][2])
+        self.assertIn("link imagesrcset points to a missing local file: 'images/wide.png'", issues[2][2])
+
+    def test_captions_image_map_links_and_embedded_assets(self):
+        self.put('index.html', '<track src="captions.vtt">\n<area href="guide.html#map">\n'
+                 '<object data="guide.pdf"></object>')
+        self.put('guide.html', '<p id="other">Guide</p>')
+        issues = inspect_site(self.root)
+        self.assertEqual([line for _, line, _ in issues], [1, 2, 3])
+        self.assertIn('track src points to a missing local file', issues[0][2])
+        self.assertIn('area href points to a missing anchor', issues[1][2])
+        self.assertIn('object data points to a missing local file', issues[2][2])
 
     def test_percent_encoded_names_and_html_entities(self):
         self.put('index.html', '<a href="a%20b/%E6%A0%A1.html#caf%C3%A9">go</a><a href="a%23b.html">hash</a>')
@@ -103,6 +130,16 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(subprocess.run([sys.executable, str(CLI), '--base-path', 'relative', str(self.root)], capture_output=True).returncode, 2)
         self.put('missing.html', 'ok')
         self.assertEqual(subprocess.run([sys.executable, str(CLI), str(self.root)], capture_output=True).returncode, 0)
+
+    def test_json_report_has_file_and_line(self):
+        self.put('index.html', '\n<a href="missing.html">broken</a>')
+        result = subprocess.run([sys.executable, str(CLI), '--json', str(self.root)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout), {'ok': False, 'issues': [
+            {'file': 'index.html', 'line': 2,
+             'message': "a href points to a missing local file: 'missing.html'"},
+        ]})
 
 
 if __name__ == '__main__':
