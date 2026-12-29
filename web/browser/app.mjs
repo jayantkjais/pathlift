@@ -92,6 +92,29 @@ await withBrowser(async (browser, dir) => {
     assert.match(await p.locator('.visit-out').innerText(), /remaining paths resolve/);
     await p.locator('.range-field input').press('ArrowRight');
     assert.match(await p.locator('.visit-out').innerText(), /1 request fails/);
+    // This point has one affected request and an unrelated saved link.
+    const range = p.locator('.range-field input');
+    const space = await range.evaluate((el) => {
+      const ring = getComputedStyle(el);
+      const limit = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+      return (
+        el.nextElementSibling.getBoundingClientRect().top -
+        el.getBoundingClientRect().bottom -
+        limit
+      );
+    });
+    assert.ok(space >= 0, 'The focus outline overlaps the timing legend');
+    await press(p, 'View affected files');
+    assert.equal(await p.locator('.case').count(), 1);
+    assert.match(await p.locator('.point-filter').innerText(), /Deploy after 3 of 5/);
+    assert.match(await p.locator('.case').innerText(), /Only after request 3/);
+    await press(p, 'Replay request 4');
+    assert.equal(await range.inputValue(), '3');
+    assert.ok(await range.evaluate((el) => el === document.activeElement));
+    await click(p, 'View affected files');
+    await click(p, 'Show all findings');
+    assert.equal(await p.locator('.case').count(), 2);
+    await checkWidth(p);
     await click(p, 'Test a URL');
     await p.locator('.trace-form input').fill('/tickets/');
     await press(p, 'Test path');
@@ -197,6 +220,34 @@ await withBrowser(async (browser, dir) => {
   await page.locator('#workspace .inline-warning').first().waitFor();
   assert.match(await page.locator('#workspace').innerText(), /Partial comparison/);
   assert.deepEqual(requests, [home, 'https://alder.example/']);
+  await click(page, 'Start over');
+  await first(page);
+  // Query strings can distinguish an HTML response from a script at the same path.
+  // Ask for both. An excluded entry must not shift the deployment slider.
+  const entries = ['document', 'fetch', 'script', 'image'].map((kind) => ({
+    _resourceType: kind,
+    request: { method: 'GET', url: 'https://alder.example/?as=' + kind },
+    response: { status: 200 },
+  }));
+  await setFile(page, 'new', 'release.zip', sample.candidate);
+  await page.locator('#visit-option summary').click();
+  await setFile(page, 'har', 'mixed.har', JSON.stringify({ log: { entries } }));
+  await page.locator('#check').click();
+  await page.locator('#report-title').waitFor();
+  assert.equal(await page.locator('#report-title').innerText(), '2 failures to fix');
+  const report = JSON.parse(await download(page, () => click(page, 'Save JSON')));
+  assert.deepEqual(
+    report.replay.map((step) => step.order),
+    [1, 3, 4]
+  );
+  assert.deepEqual(report.findings.map((item) => item.visitStep).sort(), [2, 3]);
+  assert.equal(report.timing.total, 4);
+  await click(page, 'Replay request 3');
+  assert.equal(await page.locator('.range-field input').inputValue(), '2');
+  assert.match(await page.locator('.request-list .boundary').innerText(), /HAR entry 4/);
+  await click(page, 'View affected files');
+  assert.equal(await page.locator('.case').count(), 1);
+  assert.match(await page.locator('.case').innerText(), /Asset points to HTML/);
   await click(page, 'Start over');
   await first(page);
   const unrelated = await zipFiles(

@@ -15,8 +15,8 @@ import {
   ui,
 } from './dom.ts';
 import { hostName } from './config.ts';
-import { criticalCut } from './boundary.ts';
-import { timingSummary, visitPanel } from './replay.ts';
+import { affectedSteps, criticalCut } from './boundary.ts';
+import { affectedAfter, positionLabel, timingSummary, visitPanel } from './replay.ts';
 
 const groupNames: Record<Category, string> = {
   build: 'New build',
@@ -111,6 +111,7 @@ export class Workspace {
   private term = '';
   private page = 0;
   private cut = 0;
+  private atPoint = false;
   private address = '';
   private result?: Check;
   private r!: Report;
@@ -137,6 +138,7 @@ export class Workspace {
     this.update(r, true);
   }
   private clearFilters() {
+    this.atPoint = false;
     this.category = 'all';
     this.severity = 'all';
     this.term = '';
@@ -154,7 +156,14 @@ export class Workspace {
       ['details', 'Coverage'],
     ] as [Tab, string][];
   }
+  private jumpTo(cut: number) {
+    this.cut = cut;
+    this.change('replay');
+    const range = this.body.querySelector<HTMLInputElement>('input[type=range]');
+    if (range) focus(range);
+  }
   private change(tab: Tab) {
+    if (tab !== 'findings' && this.atPoint) this.clearFilters();
     this.tab = tab;
     for (const node of this.nav.querySelectorAll('button')) {
       const current = node.dataset.tab === tab;
@@ -173,7 +182,7 @@ export class Workspace {
             (i) => (this.cut = i),
             () => {
               this.clearFilters();
-              this.category = 'visit';
+              this.atPoint = true;
               this.change('findings');
               focus(this.nav.querySelector('[aria-current="page"]')!);
             },
@@ -191,6 +200,8 @@ export class Workspace {
   }
   update(r: Report, initial = false) {
     this.r = r;
+    // A repair can clear this point but leave failures elsewhere in the visit.
+    if (this.atPoint) this.clearFilters();
     this.result = undefined;
     const trial = changes(r.plan.trial) > 0;
     const head = ui('div', 'report-top');
@@ -233,12 +244,7 @@ export class Workspace {
       const { timing } = r;
       const row = button(
         timingSummary(timing),
-        () => {
-          this.cut = timing.worst;
-          this.change('replay');
-          const range = this.body.querySelector<HTMLInputElement>('input[type=range]');
-          if (range) focus(range);
-        },
+        () => this.jumpTo(timing.worst),
         'timing-jump textlink',
         'activity'
       );
@@ -491,12 +497,39 @@ export class Workspace {
         this.body.append(button('Review patch', () => this.confirm(), 'primary', 'download'));
       return;
     }
+    const affected = this.atPoint ? affectedSteps(r.replay, this.cut) : undefined;
+    const findings = affected
+      ? r.findings.filter((f) => f.visitStep !== undefined && affected.has(f.visitStep))
+      : r.findings;
+    if (affected) {
+      const all = button(
+        'Show all findings',
+        () => {
+          this.clearFilters();
+          this.change('findings');
+          focus(this.nav.querySelector('[aria-current="page"]')!);
+        },
+        'textlink'
+      );
+      this.body.append(
+        ui('div', 'point-filter', ui('strong', '', positionLabel(this.cut, r.replay.length)), all)
+      );
+      if (findings.length < affected.size)
+        this.body.append(
+          ui(
+            'p',
+            'hint',
+            'Some affected requests have no detailed finding. See Visit replay for every request at this point.'
+          )
+        );
+      if (!findings.length) return;
+    }
     const controls = ui('div', 'filters');
     const category = ui('select');
     category.setAttribute('aria-label', 'Source of finding');
     category.append(new Option('All sources', 'all'));
     for (const [key, value] of Object.entries(groupNames))
-      if (r.findings.some((f) => matchesSource(f, key)) || key === this.category)
+      if (findings.some((f) => matchesSource(f, key)) || key === this.category)
         category.append(new Option(value, key));
     category.value = this.category;
     const severity = ui('select');
@@ -515,7 +548,7 @@ export class Workspace {
       pager = ui('div', 'table-pager');
     table.append(list, pager);
     const render = () => {
-      const all = r.findings.filter(
+      const all = findings.filter(
         (f) =>
           matchesSource(f, this.category) &&
           (this.severity === 'all' || this.severity === f.status) &&
@@ -589,7 +622,7 @@ export class Workspace {
       this.page = 0;
       render();
     };
-    if (r.findings.length > 3 || this.category !== 'all' || this.severity !== 'all' || this.term)
+    if (findings.length > 3 || this.category !== 'all' || this.severity !== 'all' || this.term)
       this.body.append(controls);
     this.body.append(table);
     render();
@@ -604,7 +637,7 @@ export class Workspace {
       );
   }
   private case(f: Finding, first: boolean) {
-    const key = JSON.stringify([f.path, f.file, f.category, f.line, f.status]);
+    const key = JSON.stringify([f.path, f.file, f.category, f.line, f.status, f.visitStep]);
     const el = ui('details', 'case');
     const over = ui(
       'div',
@@ -638,7 +671,7 @@ export class Workspace {
           ui('code', '', f.file + (f.line ? ':' + f.line : '') + (f.attr ? ' · ' + f.attr : ''))
         )
       );
-    if (f.before || f.after || f.via) {
+    if (f.before || f.after || f.via || f.visitStep) {
       const dl = ui('dl', 'paths');
       for (const [name, value] of [
         ['Before', f.before],
@@ -646,6 +679,25 @@ export class Workspace {
         ['Now', f.after],
       ])
         if (value) dl.append(ui('dt', '', name!), ui('dd', '', ui('code', '', value)));
+      if (f.visitStep) {
+        const index = f.visitStep - 1;
+        const step = this.r.replay[index];
+        const when = affectedAfter(step, index);
+        if (when) {
+          const jump = button(
+            'Replay request ' + f.visitStep.toLocaleString('en-US'),
+            () => this.jumpTo(index),
+            'textlink',
+            'activity'
+          );
+          dl.append(
+            ui('dt', '', 'At risk'),
+            ui('dd', '', when),
+            ui('dt', '', 'Visit'),
+            ui('dd', 'step-link', jump, ui('span', 'note', step.type))
+          );
+        }
+      }
       detail.append(dl);
     }
     detail.append(ui('p', 'advice', f.advice));

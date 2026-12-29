@@ -51,6 +51,47 @@ function capture(config, requests) {
   );
 }
 
+test('a successful navigation cannot hide a script failure at the same address', () => {
+  for (const first of ['document', 'script']) {
+    const site = { 'index.html': home('') };
+    const ctx = compare(site, site);
+    const second = first === 'script' ? 'document' : 'script';
+    ctx.visit = capture(ctx.config, [
+      [prefix, first],
+      ['/other/tracker.js', 'script'],
+      [prefix, second],
+      [prefix, second],
+    ]);
+    const { report } = review(ctx);
+    assert.equal(report.replay.length, 2);
+    const script = first === 'script' ? 1 : 2;
+    assert.equal(report.scope.visit, 2);
+    assert.equal(report.totals.broken, 1);
+    assert.equal(report.timing.failing, script);
+    assert.equal(report.findings[0].visitStep, script);
+    assert.equal(report.findings[0].title, 'Script points to the wrong file type');
+    assert.equal(report.replay[script - 1].order, script === 2 ? 3 : 1);
+  }
+});
+
+test('the same path can be missing both as a bookmark and as an asset', () => {
+  const ctx = compare(
+    { 'index.html': home(''), 'rates.html': page('Rates', '') },
+    { 'index.html': home('') }
+  );
+  ctx.visit = capture(ctx.config, [
+    [prefix, 'document'],
+    [prefix + 'rates', 'document'],
+    [prefix + 'rates', 'script'],
+  ]);
+  const { report } = review(ctx);
+  assert.equal(report.findings.length, 2);
+  const saved = report.findings.find((f) => f.category === 'saved');
+  assert.equal(saved.alsoInVisit, true);
+  assert.equal(saved.visitStep, 2);
+  assert.equal(report.findings.find((f) => f.category === 'visit').visitStep, 3);
+});
+
 test('carries bookmarks and old assets forward, then rechecks both repairs together', () => {
   const oldBundle = 'assets/runtime.1a2b3c4d.js';
   const newBundle = 'assets/runtime.2a3b4c5d.js';

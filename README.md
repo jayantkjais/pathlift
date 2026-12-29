@@ -53,7 +53,7 @@ If the builds appear unrelated, Pathlift pauses and shows the evidence. It compa
 
 For five observed requests, there are six places to insert a deployment. A request before the switch has already loaded. A request after it must resolve against the candidate. When a recorded source has one unambiguous replacement reference, Pathlift follows the new path if the new source loads in time. Otherwise it keeps the recorded path.
 
-The [timing algorithm](web/src/boundary.ts) adds the affected interval for each request and sweeps them once. The report includes the failing intervals, uncertain results and the most affected position. These are counts for one recording. They cannot estimate how many visitors would be affected.
+The [timing algorithm](web/src/boundary.ts) adds the affected interval for each request and sweeps them once. The report includes the failing intervals, uncertain results and the most affected position. Each finding shows when that request is at risk. **Replay request** jumps to the moment just before the file is needed. **View affected files** lists the failures and items to review at the selected point. These counts describe one recording. They cannot estimate how many visitors would be affected.
 
 **Try it with Chrome.** Open a fresh window, open DevTools → Network, enable **Preserve log**, clear the list and reload. Perform a normal action such as choosing a size. [Export the sanitized HAR](https://developer.chrome.com/docs/devtools/network/reference/). Use a public, signed-out visit and keep the recording private.
 

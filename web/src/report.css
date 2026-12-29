@@ -150,6 +150,24 @@
   margin-top: 0.8rem;
   font-size: 0.9rem;
 }
+.point-filter,
+.step-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+}
+.point-filter {
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  font-size: 0.91rem;
+}
+.point-filter .textlink,
+.step-link .textlink,
+.visit-out .textlink {
+  min-height: 2.25rem;
+  text-align: left;
+}
 .filters {
   gap: 0.65rem;
   margin-bottom: 1rem;
@@ -475,7 +493,8 @@
   font-size: 0.85rem;
 }
 .range-field input[type='range'] {
-  margin-top: 0.4rem;
+  /* Keep the six-pixel keyboard focus ring clear of both lines of text. */
+  margin-block: 0.625rem;
 }
 .jump {
   display: flex;
@@ -673,7 +692,7 @@
     padding: 0.8rem;
   }
   .request-list li {
-    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    grid-template-columns: 4ch minmax(0, 1fr) auto;
     gap: 0.4rem;
     padding-inline: 0.25rem;
   }

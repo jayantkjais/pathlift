@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { afterDeploy, sweep } from '../src/boundary.ts';
+import { affectedSteps, afterDeploy, exposure, sweep } from '../src/boundary.ts';
 import { review } from '../src/report.ts';
 import { example, samplePaths } from '../src/example.ts';
 import { analyze } from '../src/analyze.ts';
@@ -89,12 +89,36 @@ test('one pass over overlapping lifetimes agrees with checking every request at 
     );
     const expected = Array.from({ length: n + 1 }, (_, cut) => {
       const state = afterDeploy(steps, cut);
+      const affected = state.current.flatMap((s, i) =>
+        i >= cut && s.status !== 'pass' ? [i + 1] : []
+      );
+      assert.deepEqual([...affectedSteps(steps, cut)], affected);
       return [cut, state.broken.length, state.reviews.length];
     });
     assert.deepEqual(expanded, expected);
     assert.equal(actual.worst, expected.sort((a, b) => b[1] - a[1] || b[2] - a[2])[0][0]);
   }
 });
+test('adjacent releases can have the same failure count but different affected files', () => {
+  const steps = [
+    { path: '/', status: 'pass' },
+    { path: '/a', status: 'broken' },
+    { path: '/b', status: 'broken', dependency: { index: 1, successor: { status: 'pass' } } },
+    {
+      path: '/c',
+      status: 'review',
+      dependency: { index: 2, until: 0, successor: { status: 'pass' } },
+    },
+  ];
+  assert.equal(exposure(steps[0], 0), undefined);
+  assert.deepEqual(exposure(steps[3], 3), { from: 1, through: 3 });
+  assert.deepEqual([...affectedSteps(steps, 0)], [2]);
+  assert.deepEqual([...affectedSteps(steps, 1)], [2, 4]);
+  assert.deepEqual([...affectedSteps(steps, 2)], [3, 4]);
+  assert.deepEqual([...affectedSteps(steps, 3)], [4]);
+  assert.deepEqual([...affectedSteps(steps, 4)], []);
+});
+
 test('an unrequested URL constructor is a review, an actual failed request remains a failure', async () => {
   const { ctx } = await example();
   replace(

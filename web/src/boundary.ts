@@ -109,6 +109,24 @@ export function afterDeploy(steps: Replay[], cut: number) {
     first: remaining.find((step) => step.status !== 'pass'),
   };
 }
+// Positions count retained requests completed before deployment. The first
+// affected position follows the last possible handoff to a working successor.
+export function exposure(step: Replay, index: number) {
+  if (step.status === 'pass') return;
+  const dep = step.dependency;
+  const from = dep?.successor ? (dep.until ?? dep.index) + 1 : 0;
+  return { from, through: index };
+}
+
+export function affectedSteps(steps: Replay[], cut: number) {
+  const affected = new Set<number>();
+  steps.forEach((step, index) => {
+    const span = exposure(step, index);
+    if (span && span.from <= cut && cut <= span.through) affected.add(index + 1);
+  });
+  return affected;
+}
+
 // One visit with n observed requests has n + 1 possible release positions.
 // A resource is already in memory after its own request. A unique successor
 // may also protect the beginning of the visit. Add the intervening interval
@@ -119,12 +137,11 @@ export function sweep(steps: Replay[]) {
   const uncertain = new Int32Array(total + 1);
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
-    if (step.status === 'pass') continue;
-    const dep = step.dependency;
-    const from = dep?.successor ? (dep.until ?? dep.index) + 1 : 0;
+    const span = exposure(step, i);
+    if (!span) continue;
     const diff = step.status === 'broken' ? failures : uncertain;
-    diff[from]++;
-    diff[i + 1]--;
+    diff[span.from]++;
+    diff[span.through + 1]--;
   }
   const ranges: { from: number; through: number; broken: number; review: number }[] = [];
   let broken = 0,

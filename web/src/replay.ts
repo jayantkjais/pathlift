@@ -1,22 +1,45 @@
-import { by, button, count, icon, ui } from './dom.ts';
+import { by, button, count, focus, icon, ui } from './dom.ts';
 import type { Replay } from './model.ts';
 
-import { afterDeploy, sweep } from './boundary.ts';
+import { afterDeploy, exposure, sweep } from './boundary.ts';
 type Timing = ReturnType<typeof sweep>;
+const number = (n: number) => n.toLocaleString('en-US');
+export function positionLabel(cut: number, length: number) {
+  return cut === 0
+    ? 'Deploy before the visit'
+    : 'Deploy after ' + number(cut) + ' of ' + count(length, 'request');
+}
+
+export function affectedAfter(step: Replay, index: number) {
+  const span = exposure(step, index);
+  if (!span) return;
+  const { from, through } = span;
+  if (!through) return 'Before the visit';
+  if (!from) return 'From the start through request ' + number(through);
+  if (from === through) return 'Only after request ' + number(from);
+  return 'After ' + number(from) + '–' + number(through) + ' requests';
+}
+
 export function timingSummary(timing: Timing) {
   const { total, failing, needsReview } = timing;
   if (failing)
-    return failing + ' of ' + total + ' deploy points ' + (failing === 1 ? 'fails' : 'fail');
+    return (
+      number(failing) +
+      ' of ' +
+      number(total) +
+      ' deploy points ' +
+      (failing === 1 ? 'fails' : 'fail')
+    );
   if (needsReview)
     return (
-      needsReview +
+      number(needsReview) +
       ' of ' +
-      total +
+      number(total) +
       ' deploy points ' +
       (needsReview === 1 ? 'needs' : 'need') +
       ' review'
     );
-  return 'All ' + total + ' deploy points clear';
+  return 'All ' + number(total) + ' deploy points clear';
 }
 
 // Keep the same scale as the native slider. A stop covers half a step on
@@ -162,7 +185,7 @@ export function visitPanel(
     ['broken', timing.failing, 'failed', 'x'],
     ['review', timing.needsReview, 'to review', 'circle-alert'],
   ] as const) {
-    if (n > 0) countLine.append(ui('span', cls, icon(mark), n + ' ' + copy));
+    if (n > 0) countLine.append(ui('span', cls, icon(mark), number(n) + ' ' + copy));
   }
   countLine.setAttribute('aria-hidden', 'true');
   const caption = ui('label', 'range-field', text, range, countLine);
@@ -177,10 +200,7 @@ export function visitPanel(
     save(cut);
     if (jump) page = Math.floor(Math.min(steps.length - 1, cut) / 25);
     const { current, first, remaining, broken, reviews } = afterDeploy(steps, cut);
-    text.textContent =
-      cut === 0
-        ? 'Deploy before the visit'
-        : 'Deploy after ' + cut + ' of ' + steps.length + ' requests';
+    text.textContent = positionLabel(cut, steps.length);
     range.setAttribute('aria-valuetext', text.textContent);
     output.className = 'visit-out ' + (broken.length ? 'broken' : (first?.status ?? 'pass'));
     output.replaceChildren(
@@ -242,7 +262,7 @@ export function visitPanel(
       const line = ui('li', style + (i === cut ? ' boundary' : ''));
       line.title = i < cut ? 'Previously loaded' : (step.reason ?? step.target ?? '');
       line.append(
-        ui('span', 'index', String(step.order)),
+        ui('span', 'index', String(i + 1)),
         ui(
           'div',
           '',
@@ -251,6 +271,7 @@ export function visitPanel(
             'small',
             '',
             (example ? sampleStages[i] : step.type) +
+              (step.order === i + 1 ? '' : ' · HAR entry ' + number(step.order)) +
               (i < cut
                 ? ' · before deploy'
                 : step.path !== steps[i].path
@@ -270,6 +291,7 @@ export function visitPanel(
         () => {
           page--;
           update(false);
+          focus(list);
         },
         'secondary'
       );
@@ -278,12 +300,15 @@ export function visitPanel(
         () => {
           page++;
           update(false);
+          focus(list);
         },
         'secondary'
       );
       prev.disabled = page === 0;
       next.disabled = (page + 1) * 25 >= steps.length;
-      nav.append(prev, 'Page ' + (page + 1) + ' of ' + Math.ceil(steps.length / 25), next);
+      const pageLabel = 'Page ' + (page + 1) + ' of ' + Math.ceil(steps.length / 25);
+      list.setAttribute('aria-label', 'Recorded requests · ' + pageLabel);
+      nav.append(prev, pageLabel, next);
     }
   }
   range.oninput = () => update();

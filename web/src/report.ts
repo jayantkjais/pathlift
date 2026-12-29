@@ -377,9 +377,13 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
     ref?: Reference,
     known = false
   ) {
-    const k = category + ' ' + checked.path;
-    if (seen.has(k)) return;
-    seen.add(k);
+    // HAR intake already deduplicates by path AND resource type. A successful
+    // document request must not silence a failed script at the same path.
+    if (category !== 'visit') {
+      const key = JSON.stringify([category, checked.path, checked.status, checked.reason]);
+      if (seen.has(key)) return;
+      seen.add(key);
+    }
     scope[category]++;
     const oldName = prior?.target;
     const changed =
@@ -409,6 +413,7 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
     const issue: Finding = {
       category,
       path: checked.path,
+      visitStep: category === 'visit' ? report.replay.length : undefined,
       history: prior?.status === 'broken' ? 'existing' : known ? 'new' : 'unverified',
       status: uncertain ? 'review' : 'broken',
       title,
@@ -528,6 +533,7 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
     const saved = type === 'document' && savedPages.get(pathname);
     if (saved && saved.status === result.status && !changed) {
       saved.alsoInVisit = true;
+      saved.visitStep = report.replay.length;
       scope.visit++;
     } else replay('visit', pathname, '', prior, result, tabEvidence.get(pathname), true);
   }

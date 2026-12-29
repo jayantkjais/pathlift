@@ -22,6 +22,8 @@ export interface Finding {
   attr?: string;
   alsoInTab?: boolean;
   alsoInVisit?: boolean;
+  /** One-based position in the retained visit, independent of skipped HAR entries. */
+  visitStep?: number;
   via?: string;
   before?: string;
   after?: string;
