@@ -1,4 +1,5 @@
 import { parseWatchList, sourcePath } from './config.ts';
+import { checkRollback } from './rollback.ts';
 import { compareIdentity } from './identity.ts';
 import type {
   Build,
@@ -539,6 +540,7 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
   }
   if (old && full && report.replay.length) explainCuts(report.replay, old, build, now);
   if (report.replay.length) report.timing = sweep(report.replay);
+  if (old && full && then) report.rollback = checkRollback(old, build, then, now, report.replay);
   report.findings = Object.values(groups).flat().sort(order);
   for (const f of report.findings) {
     if (f.category === 'visit' && tabEvidence.has(f.path)) f.alsoInTab = true;

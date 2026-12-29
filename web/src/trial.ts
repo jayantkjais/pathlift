@@ -16,10 +16,16 @@ export function isVersioned(path: string) {
   if (stem === base) return false;
   const tokens = stem.split(/[._-]/);
   if (tokens.some((token) => /^[0-9a-f]{8,64}$/i.test(token))) return true;
-  // Bundlers also use case-sensitive URL-safe tokens, sometimes with a
-  // separator inside the token. A conservative heuristic, never identity.
-  return /(?:^|[._-])(?=[a-zA-Z0-9_-]{8,32}$)(?=[a-zA-Z0-9_-]*[A-Z])(?=[a-zA-Z0-9_-]*[a-z])(?=[a-zA-Z0-9_-]*\d)[a-zA-Z0-9_-]+$/.test(
-    stem
+  // esbuild's [hash] uses eight base32 characters. Require a digit and
+  // a letter to avoid treating ordinary uppercase names as fingerprints.
+  const last = tokens.at(-1)!;
+  if (/^[A-Z2-7]{8}$/.test(last) && /[2-7]/.test(last) && /[A-Z]/.test(last)) return true;
+  // A URL-safe bundler token can contain a separator. Test the last eight
+  // characters at a token boundary, not the slug's combined letter cases.
+  const suffix = /(?:^|[._-])([a-zA-Z0-9_-]{8})$/.exec(stem)?.[1];
+  return [last, suffix].some(
+    (s) =>
+      !!s && s.length >= 8 && s.length <= 32 && /[A-Z]/.test(s) && /[a-z]/.test(s) && /\d/.test(s)
   );
 }
 function safeToKeep(file: SiteFile | undefined): file is SiteFile {

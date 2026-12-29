@@ -97,6 +97,7 @@ export interface Report {
   more: number;
   watches: Check[];
   replay: Replay[];
+  rollback?: import('./rollback.ts').RollbackReport;
   timing?: ReturnType<typeof import('./boundary.ts').sweep>;
   omitted: number;
   pages: string[];

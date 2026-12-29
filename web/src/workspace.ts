@@ -14,6 +14,7 @@ import {
   openHelp,
   ui,
 } from './dom.ts';
+import { rollbackPanel } from './rollback-view.ts';
 import { hostName } from './config.ts';
 import { affectedSteps, criticalCut } from './boundary.ts';
 import { affectedAfter, positionLabel, timingSummary, visitPanel } from './replay.ts';
@@ -127,7 +128,7 @@ export class Workspace {
     this.reset = actions.reset;
     this.recheck = actions.recheck;
   }
-  begin(r: Report, cut?: number) {
+  begin(r: Report, cut?: number, direction: 'deployment' | 'rollback' = 'deployment') {
     this.tab = 'findings';
     this.clearFilters();
     this.openCases.clear();
@@ -135,7 +136,10 @@ export class Workspace {
     this.cut = cut ?? criticalCut(r.replay);
     this.address = r.watches[0]?.path ?? '';
     this.lastFocus = '';
-    this.update(r, true);
+    this.update(r, direction);
+  }
+  get hasTrial() {
+    return !!this.r && changes(this.r.plan.trial) > 0;
   }
   private clearFilters() {
     this.atPoint = false;
@@ -198,7 +202,7 @@ export class Workspace {
         break;
     }
   }
-  update(r: Report, initial = false) {
+  update(r: Report, initial?: 'deployment' | 'rollback') {
     this.r = r;
     // A repair can clear this point but leave failures elsewhere in the visit.
     if (this.atPoint) this.clearFilters();
@@ -296,15 +300,52 @@ export class Workspace {
     for (const p of r.pages) pages.append(new Option(p, p));
     this.section.append(pages);
     this.change(this.tab);
+    const heading = r.rollback ? this.directions(head, title, initial === 'rollback') : title;
     if (initial) {
       window.scrollTo(0, 0);
-      focus(title);
+      focus(heading);
     } else if (this.lastFocus) {
       const target = by(this.lastFocus);
       if (matchMedia('(max-width: 850px)').matches) {
         focus(title);
       } else focus(target);
     }
+  }
+  private directions(head: HTMLElement, title: HTMLElement, openRollback: boolean) {
+    const r = this.r;
+    const rb = r.rollback!;
+    const deployView = ui('div', 'deployment-panel');
+    while (head.nextSibling) deployView.append(head.nextSibling);
+    const deploy = button('Deployment', () => select(false), '', 'upload');
+    const rollback = button('Rollback', () => select(true), '', 'history');
+    const issues = rb.broken + rb.review;
+    if (issues) {
+      const countEl = ui('span', 'issue-count', issues.toLocaleString('en-US'));
+      countEl.setAttribute('aria-hidden', 'true');
+      rollback.append(countEl);
+      rollback.title = count(issues, 'asset') + ' at risk after rollback';
+    }
+    const choices = ui('div', 'direction', deploy, rollback);
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', 'Release direction');
+    const content = ui('div', 'direction-content');
+    let reverse: ReturnType<typeof rollbackPanel> | undefined;
+    function select(restore: boolean, announce = true) {
+      deploy.setAttribute('aria-pressed', String(!restore));
+      rollback.setAttribute('aria-pressed', String(restore));
+      if (restore) {
+        reverse ??= rollbackPanel(r, rb, () => select(false));
+        content.replaceChildren(reverse.panel);
+        if (announce) focus(reverse.title);
+        return reverse.title;
+      }
+      content.replaceChildren(deployView);
+      if (announce) focus(title);
+      return title;
+    }
+    head.insertBefore(choices, head.lastChild);
+    this.section.append(content);
+    return select(openRollback, false);
   }
   private sidebar() {
     const r = this.r;

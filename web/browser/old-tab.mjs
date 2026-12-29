@@ -266,6 +266,35 @@ await withBrowser(async (browser, dir) => {
     await bookmark.getByRole('heading', { name: 'Delivery times and service areas' }).waitFor();
     const retry = await quote(oldTabBefore);
 
+    // After repairing A → B, B → A is still a different risk. A quote
+    // opened on the new site asks for the new file after A has returned.
+    const rb = improved.rollback;
+    assert.equal(rb.broken, 1);
+    assert.equal(rb.findings[0].path, '/' + nextScript);
+    assert.equal(rb.timing.exposed, 1);
+    assert.deepEqual(rb.findings[0].window, { latestDeploy: 0, sourceStep: 1, requestStep: 2 });
+    const awaitingQuote = await openHome(ctx, 'B');
+    const protectedQuote = await openHome(ctx, 'B');
+    deployment = a;
+    const missing = awaitingQuote.waitForResponse(origin + '/' + nextScript);
+    const rolledBack = await quote(awaitingQuote);
+    assert.equal((await missing).status(), 404);
+    assert.equal(rolledBack, 'Quote unavailable');
+    assert.equal(await quote(await openHome(ctx, 'A')), 'Quote ready from release A');
+    // Use a synthetic fallback with the verified B asset to check the
+    // prediction. Pathlift does not alter a production rollback target.
+    deployment = new Map([...a, [nextScript, b.get(nextScript)]]);
+    const restoredSite = await readFolder(folder('fallback', deployment));
+    const fallback = review(
+      { ...comparison, old: { site: restoredSite, scan: scan(restoredSite, config) } },
+      trial
+    );
+    assert.equal(fallback.report.rollback.broken, 0);
+    assert.equal(fallback.report.rollback.timing.exposed, 0);
+    const served = protectedQuote.waitForResponse(origin + '/' + nextScript);
+    const rolledBackWithFile = await quote(protectedQuote);
+    assert.equal((await served).status(), 200);
+    assert.equal(rolledBackWithFile, 'Quote ready from release B');
     console.log(
       JSON.stringify(
         {
@@ -277,6 +306,12 @@ await withBrowser(async (browser, dir) => {
           oldTabOnB: resultBefore,
           oldTabOnPatchedB: resultAfter,
           retriedFailedTab: retry,
+          rollback: {
+            file: rb.findings[0].path,
+            timing: rb.timing,
+            rolledBack,
+            rolledBackWithFile,
+          },
           bookmark: { before: 404, after: 200, destination: bookmark.url() },
           findings: report.findings.map(({ category, path, title }) => ({ category, path, title })),
           before: report.totals,

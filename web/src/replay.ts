@@ -66,7 +66,7 @@ function status(step: Replay, prior: boolean) {
   if (step.status === 'review') return { copy: 'Review', style: 'review', mark: 'circle-alert' };
   return { copy: step.preserved ? 'Kept' : 'Found', style: 'pass', mark: 'check' };
 }
-const sampleStages = ['Home', 'Styles', 'Booking', 'Seats', 'Receipt'];
+export const sampleStages = ['Home', 'Styles', 'Booking', 'Seats', 'Receipt'];
 export function bindExample(list: Replay[]) {
   const range = by<HTMLInputElement>('position');
   const route = by('route');

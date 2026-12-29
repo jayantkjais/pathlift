@@ -144,11 +144,18 @@ test('a version marker belongs to a filename token', () => {
     'assets/app.facaedbe.css',
     'docs/src.9452EDB7.webp',
     'entry-DAf37xEz.js',
+    'app-Qa_8Gt2E.js',
+    'assets/quote-3YJ7P7AP.js',
+    'assets/SHOP-OAFMA6A4.js',
     'chunk.08cafe57.min.mjs',
   ])
     assert.ok(isVersioned(name), name);
   for (const name of [
     'assets/release-v1.js',
+    'assets/Catalog-release-v1.js',
+    'assets/News-2026.js',
+    'assets/quote-SUMMARYZ.js',
+    'assets/checkout-BUILD999.js',
     'assets/main.js',
     'logo2026.jpg',
     'a093cfed/theme.css',

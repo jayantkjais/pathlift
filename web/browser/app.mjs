@@ -71,8 +71,14 @@ await withBrowser(async (browser, dir) => {
     ctx.on('request', (req) => {
       if (req.url().startsWith('http')) network.push(new URL(req.url()).origin);
     });
-    await p.goto(offline);
+    await p.goto(offline + '#rollback');
+    await p.locator('#rollback-title').waitFor();
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'rollback-title');
+    assert.match(await p.locator('.pair-count').innerText(), /3 of 15/);
+    await checkWidth(p);
+    await press(p, 'Check your site');
     await first(p);
+    assert.equal(p.url(), offline);
     assert.match(await p.locator('#trip li').last().innerText(), /Available/);
     await p.locator('#position').press('ArrowLeft');
     assert.match(await p.locator('#sample-result').innerText(), /works/);
@@ -82,6 +88,42 @@ await withBrowser(async (browser, dir) => {
     await p.locator('#report-title').waitFor();
     assert.equal(await p.locator('#report-title').innerText(), '2 failures to fix');
     await checkWidth(p);
+    if (width < 500) await controls(p, 'Rollback').tap();
+    else await press(p, 'Rollback');
+    assert.equal(await p.locator('#rollback-title').innerText(), '1 asset at risk');
+    assert.equal(await p.getByRole('button', { name: 'Review patch' }).count(), 0);
+    assert.match(await p.locator('.rollback-panel .pair').innerText(), /v2\.zip[\s\S]*v1\.zip/);
+    assert.match(await p.locator('.pair-count').innerText(), /3 of 15/);
+    const launch = p.getByRole('slider', { name: 'Deploy after this many requests' });
+    const fallback = p.getByRole('slider', { name: 'Roll back after this many requests' });
+    const outcome = p.locator('.rehearsal .visit-out');
+    assert.match(await outcome.innerText(), /breaks after rollback/);
+    assert.match(await outcome.innerText(), /91edb672/);
+    const seats = p.locator('.release-rail li').nth(3);
+    assert.match(await seats.innerText(), /Old/);
+    assert.match(await seats.getAttribute('title'), /91edb672/);
+    assert.equal(await launch.inputValue(), '2');
+    assert.equal(await fallback.inputValue(), '3');
+    const thumb = (input) =>
+      input.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return box.left + 12 + ((box.width - 24) * (+el.value - +el.min)) / (+el.max - +el.min);
+      });
+    assert.ok((await thumb(fallback)) > (await thumb(launch)) + 24);
+    await checkWidth(p);
+    await press(p, 'Roll back after Seats');
+    assert.match(await outcome.innerText(), /loads in time/);
+    await press(p, 'Replay this failure');
+    assert.equal(await fallback.inputValue(), '3');
+    await launch.press('End');
+    assert.equal(await fallback.inputValue(), '5');
+    await fallback.press('Home');
+    assert.equal(await launch.inputValue(), '0');
+    await press(p, 'Replay request 4');
+    assert.equal(await launch.inputValue(), '2');
+    assert.equal(await fallback.inputValue(), '3');
+    await press(p, 'Back to deployment');
+    assert.equal(await p.locator('#report-title').innerText(), '2 failures to fix');
     await press(p, '1 of 6 deploy points fails');
     assert.ok(
       await p.locator('.range-field input').evaluate((el) => el === document.activeElement)
@@ -151,6 +193,13 @@ await withBrowser(async (browser, dir) => {
     assert.equal(report.plan.previous.broken, 2);
     assert.equal(report.schema, 1);
     assert.equal(report.timing.clear, 6);
+    assert.equal(report.rollback.broken, 1);
+    assert.equal(report.rollback.timing.exposed, 3);
+    await click(p, 'Rollback');
+    assert.match(await p.locator('.rollback-panel .inline-warning').innerText(), /Trial active/);
+    await click(p, 'Deployment');
+    assert.equal(await p.locator('#report-title').innerText(), 'No failures in this trial');
+    assert.equal(await p.locator('#trace-result .pass').count(), 1);
     assert.equal(report.plan.originalTiming.failing, 1);
     await click(p, 'Visit replay');
     assert.equal(await p.locator('.timing-jump').innerText(), 'All 6 deploy points clear');
@@ -219,6 +268,7 @@ await withBrowser(async (browser, dir) => {
   await click(page, 'Read homepage and check');
   await page.locator('#workspace .inline-warning').first().waitFor();
   assert.match(await page.locator('#workspace').innerText(), /Partial comparison/);
+  assert.equal(await controls(page, 'Rollback').count(), 0);
   assert.deepEqual(requests, [home, 'https://alder.example/']);
   await click(page, 'Start over');
   await first(page);

@@ -6,7 +6,7 @@
 <p align="center">
   <a href="https://jayantkjais.github.io/pathlift/"><strong>Open the checker</strong></a> ·
   <a href="https://github.com/jayantkjais/pathlift/releases/latest/download/Pathlift.html">Run offline</a> ·
-  <a href="#try-the-ferry-booking">Try the example</a> ·
+  <a href="https://jayantkjais.github.io/pathlift/#rollback">Rehearse a rollback</a> ·
   <a href="CLI.md">Python CLI</a> ·
   <a href="https://github.com/jayantkjais/pathlift/actions/workflows/tests.yml">Tests</a> ·
   <a href="LICENSE">MIT</a>
@@ -14,7 +14,7 @@
 
 A passenger opens the booking page. You publish a new build. They click **Check available seats** and the old page asks for a JavaScript file you just removed. Refreshing fixes it for you. The passenger still loses their place.
 
-Pathlift checks a static site before you deploy. Give it the previous build and the new one to find requests that can still come from old tabs. Add a recorded visit to see **when** a release would interrupt it. Try a repair in memory, run the checks again, then download just the files you chose.
+Pathlift checks a static site before you deploy. Give it the previous build and the new one to find requests that can still come from old tabs. Add a recorded visit to see **when** a release would interrupt it. Try a repair in memory, then download just the files you chose. Switch to **Rollback** to check the other direction.
 
 <p align="center">
   <a href="https://jayantkjais.github.io/pathlift/">
@@ -36,12 +36,20 @@ Pathlift checks a static site before you deploy. Give it the previous build and 
 
 The example uses two small sites and a synthetic network recording. [Download the three inputs](https://github.com/jayantkjais/pathlift/releases/latest/download/pathlift-example.zip) to try the complete flow. Unzip the outer archive once.
 
+## What if you roll back?
+
+[Open the rollback example](https://jayantkjais.github.io/pathlift/#rollback). A passenger has the **new** booking page open. You restore the previous release. The passenger picks a seat and the old site has no copy of `seats.91edb672.js`.
+
+Select **Roll back after Seats**. The passenger now gets the script in time. Move either slider to try a different sequence.
+
+In this example, 3 of 15 possible deployment and rollback timings expose the missing file. Even after both forward repairs, those three timings still fail. The patch only changes the new release. [See the calculation and its limits](web/REHEARSAL.md).
+
 ## Check your own site
 
 | What you have | What to select | What you learn |
 | --- | --- | --- |
 | A new build | Choose the folder or ZIP you would publish, usually `dist/`, `build/` or `out/`. | Which local links, images, styles, scripts or section IDs need attention. |
-| Two releases | Add the last published folder or ZIP under **Previous release**. | Which old addresses, bookmarks and dependencies could break, even after you remove the links to them. |
+| Two releases | Add the last published folder or ZIP under **Previous release**. | Which links and files an older tab could lose. Switch to **Rollback** to check files a newer tab could lose if you restore the previous site. |
 | Only the current homepage | Choose **Live URL** or **Saved HTML** under **Previous release**. | Which references from that one page would stop resolving. Deeper pages and previous asset bytes are unavailable. |
 | A browser recording | Add a sanitized `.har` under **Recorded visit**. | Which successfully recorded requests still resolve at each deployment point. |
 
@@ -73,7 +81,9 @@ The [Chrome test](web/browser/old-tab.mjs) serves two synthetic releases through
 | Get a quote from a tab opened on A | Old module returns `404` | Original module loads and replies |
 | Follow an old `/shipping` bookmark | `404` | `301` to `/delivery`, then `200` |
 
-This is a controlled browser test. Run a preview on your own host to confirm its actual routing, caching and server behavior.
+The test also opens B, restores A and requests B’s quote module from the still-open tab. Chrome receives `404`. Giving the fallback a copy of that specific module lets the same action work again. A [separate test](web/tests/production.test.mjs) compiles two minified, code-split builds and checks which asset names a tab requests in each direction.
+
+These are controlled examples. Pathlift never deploys or rolls back your site. Run a preview on your own host to confirm its actual routing, caching and server behavior.
 
 <details>
 <summary><strong>Coverage, limits and privacy</strong></summary>

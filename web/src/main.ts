@@ -13,7 +13,7 @@ let state: Screen = 'start';
 let worker: Worker | undefined;
 let demo: Report | undefined;
 let running: Command['cmd'] | undefined;
-let demoVisible = false;
+let demoView: 'deployment' | 'rollback' | undefined;
 let timeout: number | undefined;
 let mode = 'files';
 const input = (id: string) => by<HTMLInputElement>(id);
@@ -33,6 +33,10 @@ theme.onclick = () => showTheme(document.documentElement.dataset.theme !== 'dark
 function display(next: Screen) {
   for (const view of ['start', 'working', 'mismatch', 'workspace']) by(view).hidden = next !== view;
   state = next;
+  if (next === 'start' && location.hash === '#rollback') {
+    // Returning home should make a refresh open the checker again.
+    history.replaceState(null, '', location.href.split('#')[0]);
+  }
   by('notice').hidden = true;
   if (next !== 'working') window.scrollTo(0, 0);
   document.title =
@@ -96,7 +100,7 @@ by('host').onchange = refresh;
 refresh();
 function stop() {
   clearStatus();
-  demoVisible = false;
+  demoView = undefined;
   worker?.terminate();
   worker = undefined;
   running = undefined;
@@ -202,9 +206,13 @@ by('setup').onsubmit = (e) => {
     fail((error as Error).message);
   }
 };
-function showReport(r: Report, first: boolean) {
+function showReport(
+  r: Report,
+  first: boolean,
+  direction: 'deployment' | 'rollback' = 'deployment'
+) {
   if (state !== 'workspace') display('workspace');
-  if (first) desk.begin(r, r.demo ? Number(input('position').value) : undefined);
+  if (first) desk.begin(r, r.demo ? Number(input('position').value) : undefined, direction);
   else {
     desk.update(r);
     announce('Trial checked. ' + r.totals.broken + ' broken. ' + r.totals.review + ' to review.');
@@ -267,7 +275,7 @@ function receive(message: Message) {
   if (cmd === 'example') {
     demo = r;
     bindExample(r.replay);
-    if (demoVisible) showReport(r, true);
+    if (demoView) showReport(r, true, demoView);
   } else if (cmd === 'start' && r.identity.hold) mismatch(r);
   else showReport(r, cmd === 'start');
 }
@@ -312,25 +320,26 @@ function send(command: Command) {
   }
 }
 function startExample() {
-  demoVisible = false;
+  demoView = undefined;
   by('specimen').setAttribute('aria-busy', 'true');
   send({ cmd: 'example' });
 }
 by('samples').onclick = () => send({ cmd: 'samples' });
 by('example').onclick = () => {
   if (demo) {
-    const edited = by('workspace').querySelector('.trial-tag');
-    if (edited) {
+    if (desk.hasTrial) {
       stop();
       startExample();
-      demoVisible = true;
+      demoView = 'deployment';
     } else {
-      demoVisible = true;
+      demoView = 'deployment';
       showReport(demo, true);
     }
   } else {
     if (!running) startExample();
-    demoVisible = true;
+    demoView = 'deployment';
   }
 };
 startExample();
+// A shared example only opens on a fresh load, never over a visitor's report.
+if (location.hash === '#rollback') demoView = 'rollback';
