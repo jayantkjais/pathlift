@@ -331,6 +331,10 @@
 .trace-form {
   margin: 1.4rem 0;
 }
+.trace-output .paths + .note {
+  margin-top: 0.8rem;
+  max-width: 60ch;
+}
 .trace-verdict {
   gap: 0.5rem;
   font-weight: 600;

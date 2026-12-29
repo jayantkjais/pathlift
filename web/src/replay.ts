@@ -39,7 +39,7 @@ export function timingSummary(timing: Timing) {
       (needsReview === 1 ? 'needs' : 'need') +
       ' review'
     );
-  return 'All ' + number(total) + ' deploy points clear';
+  return 'Visit replay · ' + number(total) + ' of ' + number(total) + ' clear';
 }
 
 // Keep the same scale as the native slider. A stop covers half a step on

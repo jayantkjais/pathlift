@@ -553,6 +553,12 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
       f.explanation =
         'The old booking page requests this script when the customer chooses a seat. Only the replacement script is in the new build.';
     }
+    if (ctx.demo && f.alternative && f.path === '/tickets/' && f.after === 'index.html') {
+      f.explanation =
+        'Passengers following the ticket link reach the homepage. The new site still has an exact copy of the fares page at /fares/.';
+      f.advice =
+        'The recorded visit skipped this link. Try the fares page to repair the bookmark as well.';
+    }
     if (ctx.demo && !f.alternative && f.path === '/tickets/' && f.category === 'saved') {
       f.title = 'The old ticket link stops working';
       f.explanation = 'A customer following a link in an old email will miss the new fares page.';

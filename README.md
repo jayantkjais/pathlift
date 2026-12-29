@@ -59,7 +59,7 @@ If the builds appear unrelated, Pathlift pauses and shows the evidence. It compa
 
 ## Can a working redirect still be wrong?
 
-Try the ferry example again. Keep the previous script. This time replace `/fares/` in the redirect field with `/` and select **Try redirect**. The homepage loads, but a passenger looking for fares has landed on the wrong page.
+[Open the wrong-redirect example](https://jayantkjais.github.io/pathlift/#redirect). The old script is back and the visit passes. But an email still sends passengers to `/tickets/`, which now redirects to the homepage. The booking flow in the recording never follows that link.
 
 Pathlift shows both the file that opens and the address where it found the original page. Choose **Try matching page**, then inspect the new rule under **Review patch**.
 

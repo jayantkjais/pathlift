@@ -13,7 +13,7 @@ let state: Screen = 'start';
 let worker: Worker | undefined;
 let demo: Report | undefined;
 let running: Command['cmd'] | undefined;
-let demoView: 'deployment' | 'rollback' | undefined;
+let demoView: 'deployment' | 'rollback' | 'redirect' | undefined;
 let timeout: number | undefined;
 let mode = 'files';
 const input = (id: string) => by<HTMLInputElement>(id);
@@ -33,7 +33,7 @@ theme.onclick = () => showTheme(document.documentElement.dataset.theme !== 'dark
 function display(next: Screen) {
   for (const view of ['start', 'working', 'mismatch', 'workspace']) by(view).hidden = next !== view;
   state = next;
-  if (next === 'start' && location.hash === '#rollback') {
+  if (next === 'start' && ['#rollback', '#redirect'].includes(location.hash)) {
     // Returning home should make a refresh open the checker again.
     history.replaceState(null, '', location.href.split('#')[0]);
   }
@@ -275,7 +275,24 @@ function receive(message: Message) {
   if (cmd === 'example') {
     demo = r;
     bindExample(r.replay);
+    if (demoView === 'redirect') {
+      // Rehearse a deliberately wrong destination with the example worker.
+      // The fragment never supplies a visitor's filenames, URLs or rules.
+      const previous = r.findings.find((item) => item.retain)?.retain;
+      const address = r.findings.find((item) => item.redirect)?.redirect;
+      if (previous && address) {
+        send({
+          cmd: 'apply',
+          trial: { keep: [previous.file], redirects: [{ from: address.from, to: '/' }] },
+        });
+        return;
+      }
+      demoView = 'deployment';
+    }
     if (demoView) showReport(r, true, demoView);
+  } else if (cmd === 'apply' && r.demo && demoView === 'redirect') {
+    demoView = 'deployment';
+    showReport(r, true);
   } else if (cmd === 'start' && r.identity.hold) mismatch(r);
   else showReport(r, cmd === 'start');
 }
@@ -343,3 +360,4 @@ by('example').onclick = () => {
 startExample();
 // A shared example only opens on a fresh load, never over a visitor's report.
 if (location.hash === '#rollback') demoView = 'rollback';
+if (location.hash === '#redirect') demoView = 'redirect';

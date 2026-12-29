@@ -71,6 +71,20 @@ await withBrowser(async (browser, dir) => {
     ctx.on('request', (req) => {
       if (req.url().startsWith('http')) network.push(new URL(req.url()).origin);
     });
+    await p.goto(offline + '#redirect');
+    await p.getByText('1 item to review', { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'report-title');
+    assert.match(await p.locator('.case').innerText(), /Passengers following/);
+    await checkWidth(p);
+    await press(p, 'Try matching page');
+    await p.getByText('No failures in this trial', { exact: true }).waitFor();
+    await press(p, 'Check your site');
+    await first(p);
+    assert.equal(p.url(), offline);
+    await press(p, 'Open example report');
+    await p.getByText('2 failures to fix', { exact: true }).waitFor();
+    // A shared example should work when the saved app opens from disk.
+    await p.goto('about:blank');
     await p.goto(offline + '#rollback');
     await p.locator('#rollback-title').waitFor();
     assert.equal(await p.evaluate(() => document.activeElement.id), 'rollback-title');
@@ -216,7 +230,7 @@ await withBrowser(async (browser, dir) => {
     assert.equal(await p.locator('#trace-result .pass').count(), 1);
     assert.equal(report.plan.originalTiming.failing, 1);
     await click(p, 'Visit replay');
-    assert.equal(await p.locator('.timing-jump').innerText(), 'All 6 deploy points clear');
+    assert.equal(await p.locator('.timing-jump').innerText(), 'Visit replay · 6 of 6 clear');
     assert.equal(await p.locator('.visit-panel h2').innerText(), 'Alder Ferry booking');
     await checkWidth(p);
     await click(p, 'Undo all changes');
