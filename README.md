@@ -1,102 +1,91 @@
 <p align="center">
-  <a href="#quick-start"><img src="docs/brand/mark.svg" width="84" alt=""></a>
+  <a href="https://jayantkjais.github.io/pathlift/"><img src="docs/brand/mark.svg" width="70" alt="Open Pathlift"></a>
 </p>
-<h1 align="center">Static Site Preflight</h1>
-<p align="center">Find broken links, image paths and anchors in the HTML you’re about to deploy.</p>
+<h1 align="center">Pathlift</h1>
+<p align="center"><strong>Will your next deploy break a tab that’s already open?</strong></p>
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#read-the-report">Report</a> ·
-  <a href="#check-your-build-output">GitHub Pages</a> ·
-  <a href="https://github.com/jayantkjais/static-site-preflight/releases/latest">Download</a> ·
-  <a href="https://github.com/jayantkjais/static-site-preflight/actions/workflows/tests.yml">Tests</a> ·
+  <a href="https://jayantkjais.github.io/pathlift/"><strong>Open the checker</strong></a> ·
+  <a href="https://github.com/jayantkjais/pathlift/releases/latest/download/Pathlift.html">Run offline</a> ·
+  <a href="#try-the-ferry-booking">Try the example</a> ·
+  <a href="CLI.md">Python CLI</a> ·
+  <a href="https://github.com/jayantkjais/pathlift/actions/workflows/tests.yml">Tests</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
+A passenger opens the booking page. You publish a new build. They click **Check available seats** and the old page asks for a JavaScript file you just removed. Refreshing fixes it for you. The passenger still loses their place.
+
+Pathlift checks a static site before you deploy. Give it the previous build and the new one to find requests that can still come from old tabs. Add a recorded visit to see **when** a release would interrupt it. Try a repair in memory, run the checks again, then download just the files you chose.
+
 <p align="center">
-  <a href="#quick-start">
+  <a href="https://jayantkjais.github.io/pathlift/">
     <picture>
       <source media="(max-width: 510px) and (prefers-color-scheme: dark)" srcset="docs/brand/deploy-phone-dark.png">
       <source media="(max-width: 510px)" srcset="docs/brand/deploy-phone-light.png">
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/deploy-dark.png">
-      <img src="docs/brand/deploy-light.png" width="850" alt="Three links in a field guide fail under /handbook/. The report shows the path that resolves for each one.">
+      <img src="docs/brand/deploy-light.png" width="960" alt="The booking page has loaded. A deploy removes the seats script before the passenger requests it. Open the interactive example.">
     </picture>
   </a>
 </p>
 
-## Quick start
+## Try the ferry booking
 
-A guide works on your laptop. After publishing it under `/handbook/`, the cover image disappears. One link opens a 404 and another takes readers to the top of the page. Reproduce all three failures offline with Python 3.9 or newer.
+1. [Open Pathlift](https://jayantkjais.github.io/pathlift/). Move the release slider one step left. The new booking page loads in time to request the new script.
+2. Move it back between **Booking** and **Seats**. The old script is missing. Open the example report and select **Visit replay**.
+3. Under **Findings**, choose **Keep previous file**. All six deployment points now pass for this visit. An old ticket link still fails separately.
+4. Try the suggested redirect from `/tickets/` to `/fares/`. Use **Test a URL** to check the old address. Review the two files in the patch before downloading.
 
-```sh
-git clone https://github.com/jayantkjais/static-site-preflight.git
-cd static-site-preflight
-python3 static_site_preflight.py --base-path /handbook/ --html examples/handbook > report.html
-```
+The example uses two small sites and a synthetic network recording. [Download the three inputs](https://github.com/jayantkjais/pathlift/releases/latest/download/pathlift-example.zip) to try the complete flow. Unzip the outer archive once.
 
-Open `report.html` in a browser. The command returns `1` because the [sample build](examples/handbook/) contains three broken references. The script uses only the Python standard library. You can also [download the single file](https://github.com/jayantkjais/static-site-preflight/releases/latest/download/static_site_preflight.py).
+## Check your own site
 
-## Read the report
-
-The line numbers refer to [index.html](examples/handbook/index.html) in the generated build.
-
-| Line | What broke | What to change |
+| What you have | What to select | What you learn |
 | --- | --- | --- |
-| 6 | A link to `Guide.html` works on some case-insensitive disks. | Use the actual filename `guide.html`. Keep `#packing`. |
-| 7 | The browser requests `/images/trail.svg` at the domain root. | Include the project prefix in the URL or use a relative path. |
-| 8 | `#Safety` misses the lowercase HTML id. | Link to `guide.html#safety`. |
+| A new build | Choose the folder or ZIP you would publish, usually `dist/`, `build/` or `out/`. | Which local links, images, styles, scripts or section IDs need attention. |
+| Two releases | Add the last published folder or ZIP under **Previous release**. | Which old addresses, bookmarks and dependencies could break, even after you remove the links to them. |
+| Only the current homepage | Choose **Live URL** or **Saved HTML** under **Previous release**. | Which references from that one page would stop resolving. Deeper pages and previous asset bytes are unavailable. |
+| A browser recording | Add a sanitized `.har` under **Recorded visit**. | Which successfully recorded requests still resolve at each deployment point. |
 
-Select a path marked **Resolves** to copy it. The checker looks up each suggestion in the build and checks the fragment when present. A missing destination or an ambiguous case match leaves the decision with you. It never edits files.
+In **Host settings**, choose Cloudflare Pages, GitHub Pages, a static server or clean URLs. Set the published address, including a subfolder such as `/docs/`. Paste any links you promise to keep, one per line. These can include fragments like `/help#returns`.
 
-The report runs offline without JavaScript. It includes paths and URL queries. Review them before you share it.
+If the builds appear unrelated, Pathlift pauses and shows the evidence. It compares canonical hosts, site names, page paths, headings and file fingerprints where available. Check the selected export before continuing. A redesign can trigger the same warning as a wrong ZIP.
 
-## Check your build output
+## How replay works
 
-```sh
-python3 static_site_preflight.py --origin https://example.org --base-path /handbook/ dist
-python3 static_site_preflight.py --clean-urls --json dist > issues.json
-```
+For five observed requests, there are six places to insert a deployment. A request before the switch has already loaded. A request after it must resolve against the candidate. When a recorded source has one unambiguous replacement reference, Pathlift follows the new path if the new source loads in time. Otherwise it keeps the recorded path.
 
-- **GitHub Pages** at `name.github.io/project/` needs `--base-path /project/`. For a site published at the root of its own domain, omit the prefix.
-- **Absolute links** to your own site can be checked by passing `--origin`. The scheme, host and effective port must match. Other origins are skipped. URLs stay on disk throughout the check.
-- **HTML bases** use the first `<base href>` in each page. The deployment prefix is still the boundary of the build.
-- **Clean URLs** also try `name.html` for extensionless paths. Directories resolve to `index.html`.
+The [timing algorithm](web/src/boundary.ts) adds the affected interval for each request and sweeps them once. The report includes the failing intervals, uncertain results and the most affected position. These are counts for one recording. They cannot estimate how many visitors would be affected.
+
+**Try it with Chrome.** Open a fresh window, open DevTools → Network, enable **Preserve log**, clear the list and reload. Perform a normal action such as choosing a size. [Export the sanitized HAR](https://developer.chrome.com/docs/devtools/network/reference/). Use a public, signed-out visit and keep the recording private.
+
+## What a repair changes
+
+- A missing versioned asset can be kept at its original path. Pathlift checks its bytes against the previous build before export. Only keep code you trust and still intend to publish.
+- For a moved page on Cloudflare Pages, try a literal `301` rule. A unique content match or a matching title and heading can suggest a destination. Verify it serves the right content.
+- The patch ZIP contains only the chosen assets and, when needed, a replacement `_redirects` with the trial rules above your existing rules. Inspect it, merge it into a **copy** of the build, then test that copy on a preview URL. Uploading the patch alone would leave out the site.
+
+## A reproducible browser test
+
+The [Chrome test](web/browser/old-tab.mjs) serves two synthetic releases through intercepted requests. It keeps the first page open across the switch, applies the exported patch to the second release and checks the same interactions again.
+
+| Action | After release B | After the patch |
+| --- | --- | --- |
+| Get a quote in a fresh tab | Release B replies | Release B replies |
+| Get a quote from a tab opened on A | Old module returns `404` | Original module loads and replies |
+| Follow an old `/shipping` bookmark | `404` | `301` to `/delivery`, then `200` |
+
+This is a controlled browser test. Run a preview on your own host to confirm its actual routing, caching and server behavior.
 
 <details>
-<summary>See the plain text output for a smaller example</summary>
+<summary><strong>Coverage, limits and privacy</strong></summary>
 
-```sh
-python3 static_site_preflight.py --base-path /school/ examples/bad-site
-```
+The browser app parses HTML, CSS and literal JavaScript imports without running your site. Cloudflare support covers common [Pages routes](https://developers.cloudflare.com/pages/configuration/serving-pages/) and [redirect rules](https://developers.cloudflare.com/pages/configuration/redirects/). Functions, service workers, API results, computed imports, cache timing and third-party content need a real preview. A missing route that may fall back to an app shell is flagged for review.
 
-```text
-index.html:5: a href points to a missing local file: 'Guide.html' (matching file on disk: 'guide.html')
-index.html:6: img srcset is outside base path /school/: '/images/cover.webp'
-2 issue(s) found
-```
+Each build is limited to 15,000 entries, 512 MiB compressed, 1 GiB expanded, 48 MiB of text and 4 MiB per text file. JavaScript parsing has additional limits. You can supply 250 saved links and a 32 MiB HAR with up to 2,000 retained requests. Read **Coverage** for skipped inputs and unsupported rules.
+
+The folder, ZIP and HAR stay in the browser. No account or installation is required. **Live URL** makes a single HTTPS request for the homepage without cookies or redirects. If [browser access rules](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) block it, choose a previous build or save the homepage as HTML only. Pathlift has no proxy.
+
+The replay keeps one successful request per local path and type, in recording order. It leaves out queries, headers and request bodies. Paths, filenames and page titles may still identify people or internal projects. Review a report before sharing it.
 
 </details>
 
-## Use in a build
-
-`--json` returns an `ok` boolean and an `issues` array with `file`, `line` and `message`. Use it instead of parsing the terminal output. The human-readable HTML suggestions are separate from that stable schema.
-
-| Status | Meaning |
-| --- | --- |
-| `0` | No issues in the checked references. |
-| `1` | Broken reference, invalid URL or unreadable page. |
-| `2` | Invalid arguments or a build directory that cannot be inspected. |
-
-### Coverage
-
-The HTML parser reads links, scripts, stylesheets, images, media, posters, tracks, iframes and objects. It also checks `srcset` and `imagesrcset` candidates. The browser decides which image density or viewport descriptor to use. Anchor checks cover element IDs and legacy named anchors.
-
-The checker reads static UTF-8 HTML, skips symlinks and recognizes macOS AppleDouble files on external drives. It cannot reproduce external servers, redirects, client-side routes, CSS URLs, form submissions or JavaScript-created links. It uses Python’s URL parser and UTF-8 percent decoding. For a hosted site, confirm the final HTTP responses separately.
-
-## Development
-
-```sh
-python3 -m unittest discover -s tests -v
-python3 static_site_preflight.py examples/site
-```
-
-[Passing site](examples/site/) · [Report a case](https://github.com/jayantkjais/static-site-preflight/issues/new) · [MIT license](LICENSE)
+[Build and run the tests](CONTRIBUTING.md) · [Report an issue](https://github.com/jayantkjais/pathlift/issues/new) · [Releases](https://github.com/jayantkjais/pathlift/releases) · [MIT license](LICENSE)

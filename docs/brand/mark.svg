@@ -2,8 +2,8 @@
   <title id="label">A path leaves the page</title>
   <style>
     @media(prefers-reduced-motion:no-preference){
-      #path{stroke-dasharray:86;animation:run .84s .16s ease-out backwards}
-      @keyframes run{from{stroke-dashoffset:86}}
+      #path{stroke-dasharray:86;animation:run .5s ease-out backwards}
+      @keyframes run{from{stroke-dashoffset:22}}
     }
   </style>
   <path d="M6 17h51v56H6z" fill="#103366" stroke="#60a0ea" stroke-width="3"/>

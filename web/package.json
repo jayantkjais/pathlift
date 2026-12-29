@@ -1,0 +1,27 @@
+{
+  "name": "pathlift-web",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Rehearse a static deployment using builds, bookmarks and browser recordings",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node browser/app.mjs && node browser/old-tab.mjs",
+    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "2.31.0",
+    "acorn": "8.19.2",
+    "htmlparser2": "12.0.0"
+  },
+  "devDependencies": {
+    "esbuild-wasm": "0.28.2",
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}

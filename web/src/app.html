@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="__POLICY__">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Pathlift · Test a static site before deployment</title>
+<meta name="description" content="Check a static website folder or ZIP before you deploy. Replay old links and recorded visits, catch missing JavaScript chunks, and test Cloudflare Pages redirects locally.">
+<link rel="canonical" href="https://jayantkjais.github.io/pathlift/">
+<link rel="icon" href="data:image/svg+xml;base64,__LOGO__">
+<meta property="og:title" content="Pathlift · Will your next deploy break an open tab?">
+<meta property="og:description" content="Check a build, replay a visit, and test a patch. Files stay in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jayantkjais.github.io/pathlift/">
+<style>__CSS__</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the checker</a>
+<header class="bar">
+<div class="page top">
+<a class="brand" href="#home" id="home" aria-label="Pathlift home"><img width="36" height="36" alt="" src="data:image/svg+xml;base64,__LOGO__">Pathlift</a>
+<nav aria-label="Resources">
+<button class="plain" data-help="start">{{book-open}} Guide</button>
+<a class="plain" href="https://github.com/jayantkjais/pathlift" target="_blank" aria-label="GitHub source in a new tab" rel="noopener noreferrer">{{github}}<span>GitHub</span><span class="sr"> source in a new tab</span></a>
+<button class="iconbtn" id="theme" title="Switch appearance" aria-label="Toggle between light and dark modes">{{moon}}</button>
+</nav>
+</div>
+</header>
+<main class="page" id="main" tabindex="-1">
+<noscript>Pathlift needs JavaScript to read and check files locally. Enable it to continue.</noscript>
+<p id="notice" role="alert" tabindex="-1" hidden></p>
+<section id="start" class="start" aria-labelledby="intro-title">
+<div class="setup">
+<h1 id="intro-title">Will your next deploy<br class="wide"> break an open tab?</h1>
+<p class="lead">Choose your new site to check links and files. Add the previous build to find what could break in a tab that’s already open.</p>
+<form id="setup" novalidate>
+<div class="picker" id="new-picker"></div>
+<div class="options">
+<details id="prior-option" class="option">
+<summary>{{history}}<span class="caption">Previous release</span><span id="prior-choice" class="value">For open tabs</span>{{plus}}</summary>
+<div class="fold">
+<p class="note compare-help">Use the last published folder or ZIP to check open tabs and old links. A URL or saved page only includes the homepage.</p>
+<fieldset class="switches" id="previous-mode">
+<legend class="sr">Previous release source</legend>
+<label><input type="radio" name="prior" value="files" checked>Folder or ZIP</label>
+<label><input type="radio" name="prior" value="live">Live URL</label>
+<label><input type="radio" name="prior" value="html">Saved HTML</label>
+</fieldset>
+<div class="picker" id="old-picker"></div>
+<div id="previous-url" hidden>
+<label class="field" for="published">Live homepage</label>
+<input id="published" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://your-site.com/">
+<p class="note">Checking reads this homepage once over HTTPS. The site must allow browser access. Use the previous folder for a full comparison.</p>
+<button type="button" class="textlink" id="no-url">Remove live comparison</button>
+</div>
+</div>
+</details>
+<details id="visit-option" class="option">
+<summary>{{activity}}<span class="caption">Recorded visit</span><span id="visit-choice" class="value">Optional HAR</span>{{plus}}</summary>
+<div class="fold">
+<p class="note">Catch files requested after a click, such as a checkout script. <button class="textlink" type="button" data-help="har">How to record a visit</button></p>
+<div class="picker" id="har-picker"></div>
+</div>
+</details>
+<details class="option" id="host-option">
+<summary>{{settings-2}}<span class="caption">Host settings</span><span id="host-choice" class="value">Cloudflare Pages</span>{{chevron-down}}</summary>
+<div class="fold">
+<div class="fields">
+<label class="field">Host<select id="host">
+<option value="cloudflare">Cloudflare Pages</option><option value="pages">GitHub Pages</option>
+<option value="static">Static server</option><option value="clean">Clean URLs</option>
+</select></label>
+<label id="upload-method" class="field">Upload method<select id="upload">
+<option value="standard">Git or Wrangler</option><option value="dashboard">Dashboard drag and drop</option></select></label>
+</div>
+<label class="field" id="address-wrap">Site address or base path <span class="muted">(optional)</span>
+<input type="text" id="address" placeholder="https://example.com/ or /docs/" spellcheck="false" autocomplete="off"></label>
+<p class="note" id="host-hint">The address identifies local links. No page is requested.</p>
+<label class="field">Links that must work <span class="muted">(one per line)</span>
+<textarea id="watch" rows="3" spellcheck="false" placeholder="/pricing&#10;/help#returns" maxlength="65536"></textarea></label>
+</div>
+</details>
+</div>
+<button type="submit" class="primary action" id="check"><span>Check build</span>{{arrow-right}}</button>
+<p class="security">{{lock-keyhole}} Your files stay in this browser.</p>
+</form>
+</div>
+<div id="specimen" class="specimen" aria-label="Interactive example">
+<div class="spec-head"><span class="mini">{{ship}} Interactive example</span>
+<button class="plain inverse" id="reload-sample" title="Reset the example" aria-label="Reset example">{{rotate-ccw}}</button></div>
+<div id="preview">
+<h2>A booking in progress</h2>
+<p>A passenger opens the booking page. What if you release a new version before they pick a seat?</p>
+<div class="rail">
+<div class="route" id="route"></div>
+<div class="track"><input type="range" min="0" max="5" aria-label="Deploy after this many requests" value="3" id="position"></div>
+<div class="scale"><span>Earlier</span><span>{{chevrons-left-right}} Move the release</span><span>Later</span></div>
+</div>
+<div class="console">
+<div class="receipt"><span>Alder Ferry</span><span>5 requests</span></div>
+<ol id="trip"></ol>
+</div>
+<div class="result" id="sample-result" role="status"></div>
+<button class="example-action" type="button" id="example">Open example report {{arrow-right}}</button>
+</div>
+</div>
+</section>
+<section id="working" hidden>
+<div class="processing"><span class="mini">Pathlift</span>
+<h1 id="phase" role="status" tabindex="-1">Opening files</h1>
+<progress id="progress" max="1" aria-label="Scan progress"></progress>
+<p id="file-number"></p>
+<button id="cancel" class="secondary">{{x}} Cancel check</button>
+</div>
+</section>
+<section id="mismatch" hidden aria-labelledby="mismatch-title"></section>
+<section id="workspace" hidden aria-labelledby="report-title"></section>
+</main>
+<footer class="page bottom"><span>Pathlift __VERSION__</span><button data-help="limits" class="plain">What gets checked</button><button class="plain" data-help="privacy">Privacy</button><a class="plain" href="https://github.com/jayantkjais/pathlift/releases/latest/download/Pathlift.html" download>Offline app {{download}}</a></footer>
+<div id="announce" class="sr" role="status" aria-live="polite"></div>
+<dialog id="guide" aria-labelledby="guide-title">
+<div class="dialog-top"><h2 id="guide-title">Using Pathlift</h2><button type="button" class="iconbtn close" data-close="guide" aria-label="Close guide">{{x}}</button></div>
+<div class="dialog-body">
+<details id="guide-start">
+<summary>Choose your build</summary>
+<p>Use the folder that will go live. For many sites this is <code>dist</code>, <code>build</code> or <code>out</code>. Look for <code>index.html</code> at the top. A ZIP of that folder works too.</p>
+<p>If your site lives under <code>/docs/</code>, enter that path in Host settings. Add the full address to include same-site absolute links. Save important links there, even if the menus no longer use them.</p>
+<p>For the most complete check, add the last working folder or ZIP under Previous release. A live URL or a saved HTML file covers just the homepage and the links it contains.</p>
+<button class="secondary" id="samples">{{download}} Download the example files</button>
+<p class="note">Unzip once. Choose alder-v2.zip as the new site and alder-v1.zip as the previous release. Use alder.har for the recorded visit.</p>
+</details>
+<details id="guide-har">
+<summary>Record a visit in Chrome</summary>
+<ol><li>Open a public page of your current site in a fresh browser window. Open Developer Tools, then <strong>Network</strong>.</li><li>Turn on <strong>Preserve log</strong>, clear the network list and reload. Walk through a normal visit. Open a product, for example, then choose its size.</li><li>Use <strong>Export HAR (sanitized)</strong>. Keep this file private. It can contain personal data even after sanitizing.</li><li>Choose that file under <strong>Recorded visit</strong>. Open <strong>Visit replay</strong> to see the result at every deployment point. Move the slider to inspect the first affected file.</li></ol>
+<p>Pathlift checks the first successful request for each local path and resource type, in file order. Repeated requests can collapse into one. Five retained requests give six possible deployment points, including before and after the visit. These counts describe this recording alone. When Pathlift can pair one old reference with one replacement in its source file, the preview follows the new one if that source loads after deployment. Otherwise it checks the path from the recording. The replay predicts file availability. It cannot verify the result of a purchase or reproduce browser cache timing.</p>
+</details>
+<details id="guide-repair">
+<summary>Try and apply a repair</summary>
+<p>A missing old address can sometimes be redirected. A missing versioned asset can often be kept for older tabs. Try one change at a time and review the new result. A trial never touches the originals.</p>
+<p>The patch ZIP contains only the assets you choose and, for redirects, a replacement <code>_redirects</code> file that starts with your new rules and retains the existing rules below them.</p>
+<p>Inspect the patch. Only keep old scripts you trust and still want to serve. Merge the contents into a <strong>copy</strong> of the new build. Check that copy again and test a preview deployment before publishing. The patch is not a full website.</p>
+</details>
+<details id="guide-limits">
+<summary>Coverage and limits</summary>
+<p>Pathlift checks local HTML and CSS references, literal JavaScript imports, section IDs and selected Cloudflare Pages redirects. A missing extensionless page may load an app shell, so some links need human review. Dynamic routes, external services, script execution and responses from a real CDN need a preview test.</p>
+<p>Input limits per build are 15,000 entries, a 512 MiB ZIP, 1 GiB expanded and 48 MiB of inspectable text. Each text file can be up to 4 MiB. A recorded visit can be up to 32 MiB. Up to 2,000 distinct requests and 250 saved links are checked.</p>
+<p>Cloudflare Pages permits a 25 MiB individual asset. Dashboard uploads allow up to 1,000 files. For other hosts, choose the URL behavior that matches your server.</p>
+</details>
+<details id="guide-privacy">
+<summary>Privacy and network access</summary>
+<p>Files and reports stay in this tab. Pathlift never runs the website you choose. It checks your build in a browser worker. There is no account or analytics service.</p>
+<p>Only choosing <strong>Live URL</strong> and starting the check requests a page from that address. No cookies are sent. Browsers may block that request. Save the page as HTML only and choose <strong>Saved HTML</strong> if it fails.</p>
+<p>Reports include site names and paths. Keep them private if those identify customers or internal pages. A recorded visit is reduced to local request paths and resource types. The export omits the raw network log, query strings and headers.</p>
+</details>
+<details><summary>Credits and licenses</summary><p>Created by Jayant Jaiswal. Pathlift is released under the MIT license.</p><a href="https://github.com/jayantkjais/pathlift" target="_blank" rel="noopener noreferrer">View source code</a><pre class="licenses">__LICENSES__</pre></details>
+</div></dialog>
+<dialog id="confirm" aria-labelledby="confirm-title"><div class="dialog-top"><h2 id="confirm-title">Download your patch</h2><button class="iconbtn close" data-close="confirm" aria-label="Close download dialog">{{x}}</button></div>
+<div class="dialog-body" id="confirm-content"></div></dialog>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">__SYMBOLS__</svg>
+<script>__MAIN__</script>
+</body></html>

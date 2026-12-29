@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+docs/index.html -diff linguist-generated=true
+web/fonts/font.css -diff
+web/icons/*.svg linguist-vendored=true
+web/fonts/* linguist-vendored=true
+web/fonts/*OFL.txt -whitespace
+web/icons/LUCIDE-LICENSE.txt -whitespace

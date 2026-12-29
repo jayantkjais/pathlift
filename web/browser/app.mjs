@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { withBrowser } from './browser.mjs';
+import { exampleFiles, sampleBuild } from '../src/example.ts';
+import { zipFiles, readSelected } from '../src/files.ts';
+
+const offline = new URL('../dist/Pathlift.html', import.meta.url).href;
+const html = await readFile(fileURLToPath(offline));
+const home = 'https://preview.example/';
+const sample = await exampleFiles();
+const controls = (p, label) => p.getByRole('button', { name: label, exact: true });
+const click = async (p, label) => controls(p, label).click();
+const press = async (p, label) => controls(p, label).press('Enter');
+const setFile = async (p, id, name, bytes) => {
+  const file = {
+    name,
+    mimeType: name.endsWith('.zip') ? 'application/zip' : 'text/plain',
+    buffer: Buffer.from(bytes),
+  };
+  await p.locator('#' + id + '-picker input[type=file]:not([webkitdirectory])').setInputFiles(file);
+};
+async function download(page, trigger) {
+  const waiting = page.waitForEvent('download');
+  await trigger();
+  const file = await waiting;
+  assert.equal(await file.failure(), null);
+  return readFile(await file.path());
+}
+async function checkWidth(p) {
+  const dimensions = await p.evaluate(() => [
+    document.documentElement.clientWidth,
+    document.documentElement.scrollWidth,
+  ]);
+  assert.equal(dimensions[0], dimensions[1], 'horizontal page overflow');
+}
+const errors = [],
+  network = [];
+function watch(page) {
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !msg.text().includes('Failed to load resource'))
+      errors.push(msg.text().slice(0, 160));
+  });
+  page.setDefaultTimeout(12000);
+}
+async function first(p) {
+  await p.locator('#trip li').first().waitFor();
+  assert.equal(await p.locator('#trip li').count(), 5);
+  assert.match(await p.locator('#sample-result').innerText(), /breaks/);
+  await checkWidth(p);
+}
+await withBrowser(async (browser, dir) => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [768, 1024],
+    [1366, 768],
+  ]) {
+    const ctx = await browser.newContext({
+      offline: true,
+      acceptDownloads: true,
+      viewport: { width, height },
+      colorScheme: width < 500 ? 'dark' : 'light',
+      hasTouch: width < 500,
+      reducedMotion: 'reduce',
+    });
+    const p = await ctx.newPage();
+    watch(p);
+    ctx.on('request', (req) => {
+      if (req.url().startsWith('http')) network.push(new URL(req.url()).origin);
+    });
+    await p.goto(offline);
+    await first(p);
+    assert.match(await p.locator('#trip li').last().innerText(), /Available/);
+    await p.locator('#position').press('ArrowLeft');
+    assert.match(await p.locator('#sample-result').innerText(), /works/);
+    await p.locator('#position').press('ArrowRight');
+    if (width < 500) await p.locator('#example').tap();
+    else await press(p, 'Open example report');
+    await p.locator('#report-title').waitFor();
+    assert.equal(await p.locator('#report-title').innerText(), '2 failures to fix');
+    await checkWidth(p);
+    await press(p, '1 of 6 deploy points fails');
+    assert.ok(
+      await p.locator('.range-field input').evaluate((el) => el === document.activeElement)
+    );
+    assert.match(await p.locator('.timing-legend').innerText(), /5 clear/);
+    assert.match(await p.locator('.request-list .boundary').innerText(), /Deploy/);
+    await p.locator('.range-field input').press('ArrowLeft');
+    assert.match(await p.locator('.visit-out').innerText(), /remaining paths resolve/);
+    await p.locator('.range-field input').press('ArrowRight');
+    assert.match(await p.locator('.visit-out').innerText(), /1 request fails/);
+    await click(p, 'Test a URL');
+    await p.locator('.trace-form input').fill('/tickets/');
+    await press(p, 'Test path');
+    await p.locator('#trace-result .broken').waitFor();
+    await click(p, 'Coverage');
+    assert.match(await p.locator('.panel').innerText(), /recorded visit/i);
+    await checkWidth(p);
+    await click(p, 'Findings');
+    await p
+      .getByRole('button', { name: /Keep previous file/ })
+      .first()
+      .click();
+    await p.getByText('1 failure to fix', { exact: true }).waitFor();
+    await click(p, 'Try redirect');
+    await p.getByText('No failures in this trial', { exact: true }).waitFor();
+    await checkWidth(p);
+    await click(p, 'Test a URL');
+    await press(p, 'Test path');
+    await p.locator('#trace-result .pass').waitFor();
+    assert.match(await p.locator('#trace-result').innerText(), /fares\/index.html/);
+    await p.locator('.plan').getByRole('button', { name: 'Review patch' }).click();
+    const patch = await download(p, () => click(p, 'Download patch ZIP'));
+    const restored = await readSelected(
+      [new File([patch], 'patch.zip')],
+      new Set(['_redirects', 'assets/seats.39a1dc8f.js'])
+    );
+    assert.equal(new TextDecoder().decode(restored.get('_redirects')), '/tickets/ /fares/ 301\n');
+    assert.deepEqual(
+      restored.get('assets/seats.39a1dc8f.js'),
+      sample.old.get('assets/seats.39a1dc8f.js')
+    );
+    const report = JSON.parse((await download(p, () => click(p, 'Save JSON'))).toString('utf8'));
+    assert.equal(report.totals.broken, 0);
+    assert.equal(report.plan.previous.broken, 2);
+    assert.equal(report.schema, 1);
+    assert.equal(report.timing.clear, 6);
+    assert.equal(report.plan.originalTiming.failing, 1);
+    await click(p, 'Visit replay');
+    assert.equal(await p.locator('.timing-jump').innerText(), 'All 6 deploy points clear');
+    assert.equal(await p.locator('.visit-panel h2').innerText(), 'Alder Ferry booking');
+    await checkWidth(p);
+    await click(p, 'Undo all changes');
+    await p.getByText('2 failures to fix', { exact: true }).waitFor();
+    await click(p, 'Start over');
+    await first(p);
+    await click(p, 'Guide');
+    await p.locator('#guide[open]').waitFor();
+    await checkWidth(p);
+    await p.keyboard.press('Escape');
+    await p.locator('#theme').click();
+    await ctx.close();
+    console.log(width, 'px · offline replay, patch, URL, keyboard and reset passed');
+  }
+  assert.deepEqual(network, []);
+  const ctx = await browser.newContext({
+    offline: true,
+    viewport: { width: 1220, height: 840 },
+    acceptDownloads: true,
+  });
+  const page = await ctx.newPage();
+  watch(page);
+  const requests = [];
+  await ctx.route('**/*', async (route) => {
+    const request = route.request();
+    requests.push(request.url());
+    if (request.url() === home) return route.fulfill({ body: html, contentType: 'text/html' });
+    if (request.url() === 'https://alder.example/') {
+      assert.equal(request.headers().cookie, undefined);
+      assert.equal(request.headers().referer, undefined);
+      return route.fulfill({
+        body: Buffer.from(sample.old.get('index.html')),
+        contentType: 'text/html',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      });
+    }
+    return route.abort();
+  });
+  await page.goto(home);
+  await first(page);
+  await click(page, 'Check build');
+  assert.match(await page.locator('#notice').innerText(), /Choose your new site/);
+  await setFile(page, 'new', 'release.zip', sample.candidate);
+  await page.locator('#prior-option summary').click();
+  await setFile(page, 'old', 'old.zip', sample.previous);
+  await page.locator('#visit-option summary').click();
+  const har = JSON.parse(sample.recording);
+  har.log.entries[3].request.url += '?do_not_export=this_secret';
+  har.log.entries[3].request.headers = [{ name: 'Authorization', value: 'never_include_this' }];
+  await setFile(page, 'har', 'checkout.har', JSON.stringify(har));
+  await click(page, 'Compare releases');
+  await page.locator('#report-title').waitFor();
+  const data = await download(page, () => click(page, 'Save JSON'));
+  assert.equal(JSON.parse(data).totals.broken, 2);
+  assert.doesNotMatch(
+    data.toString(),
+    /this_secret|never_include_this|request\.headers|do_not_export/
+  );
+  assert.deepEqual(requests, [home]);
+  await click(page, 'Edit inputs');
+  await page.locator('#previous-mode label').filter({ hasText: 'Live URL' }).click();
+  await page.locator('#published').fill('https://alder.example/');
+  await click(page, 'Read homepage and check');
+  await page.locator('#workspace .inline-warning').first().waitFor();
+  assert.match(await page.locator('#workspace').innerText(), /Partial comparison/);
+  assert.deepEqual(requests, [home, 'https://alder.example/']);
+  await click(page, 'Start over');
+  await first(page);
+  const unrelated = await zipFiles(
+    new Map([['index.html', new TextEncoder().encode('<title>Winter jackets</title>')]])
+  );
+  await setFile(page, 'new', 'candidate.zip', unrelated);
+  await page.locator('#prior-option summary').click();
+  await setFile(page, 'old', 'previous.zip', sample.previous);
+  await click(page, 'Compare releases');
+  await page.locator('#mismatch-title').waitFor();
+  await click(page, 'Review files');
+  await click(page, 'Compare releases');
+  await click(page, 'Compare anyway');
+  await page.locator('#report-title').waitFor();
+  assert.match(await page.locator('#workspace .inline-warning').first().innerText(), /mismatch/);
+  await click(page, 'Start over');
+  await first(page);
+  const root = join(dir, 'candidate');
+  await mkdir(root);
+  const files = sampleBuild(false);
+  for (const [path, bytes] of files) {
+    const doc = join(root, path);
+    await mkdir(join(doc, '..'), { recursive: true });
+    await writeFile(doc, bytes);
+  }
+  await page.locator('#new-picker input[webkitdirectory]').setInputFiles(root);
+  await page.locator('#new-picker .path-name').waitFor();
+  await click(page, 'Check build');
+  await page.locator('#report-title').waitFor();
+  assert.equal(await page.locator('#report-title').innerText(), 'No failures found');
+  await click(page, 'Start over');
+  await first(page);
+  const suspicious = new TextEncoder().encode(
+    '<title>Local test</title><script>fetch("https://no-network.example/")</script><a href="/not-here.png">Image</a>'
+  );
+  await setFile(
+    page,
+    'new',
+    '<img src=x onerror=alert()>.zip',
+    await zipFiles(new Map([['index.html', suspicious]]))
+  );
+  await click(page, 'Check build');
+  await page.locator('#report-title').waitFor();
+  assert.match(await page.locator('.pair').textContent(), /<img src=x/);
+  assert.equal(await page.locator('#workspace img').count(), 0);
+  assert.deepEqual(requests, [home, 'https://alder.example/']);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+  console.log(
+    'ZIP, comparison, HAR redaction, live homepage, identity gate, folder picker and inert input passed'
+  );
+});
