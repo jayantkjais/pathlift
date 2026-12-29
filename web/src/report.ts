@@ -1,4 +1,5 @@
-import { parseWatchList, sourcePath } from './config.ts';
+import { parseWatchList, plainPath, sourcePath } from './config.ts';
+import { pageDestinations } from './destination.ts';
 import { checkRollback } from './rollback.ts';
 import { compareIdentity } from './identity.ts';
 import type {
@@ -16,7 +17,7 @@ import { emptyTrial } from './model.ts';
 import { explainCuts, sweep } from './boundary.ts';
 import { advice, isNavigation, resource, routes } from './trace.ts';
 import { couldKeep, isVersioned, proposedBuild, redirectPath } from './trial.ts';
-import type { Config, Page, Reference } from './types.ts';
+import type { Reference } from './types.ts';
 
 function stats(build: Build): Stats {
   let size = 0;
@@ -49,34 +50,6 @@ function changes(a: Build, b: Build) {
     } else unverified++;
   }
   return { removed, added, modified, unverified };
-}
-
-function uniqueDestinations(build: Build) {
-  // A suggested redirect needs exactly one content or descriptive heading match.
-  const indices = new Map<string, string | false>();
-  function keys(name: string, page: Page) {
-    const file = build.site.files.get(name);
-    const keys: string[] = [];
-    if (file?.digest) keys.push('bytes:' + file.digest);
-    if (page.title && page.heading && page.title.length + page.heading.length > 8)
-      keys.push('title:' + JSON.stringify([page.title, page.heading, page.lang]));
-    return keys;
-  }
-  for (const [name, page] of build.scan.pages) {
-    if (/(^|\/)404\.html?$/.test(name)) continue;
-    for (const k of keys(name, page)) indices.set(k, indices.has(k) ? false : name);
-  }
-  return (old: Build, file: string) => {
-    const page = old.scan.pages.get(file);
-    if (!page) return;
-    const digest = old.site.files.get(file)?.digest;
-    const bytes = digest && indices.get('bytes:' + digest);
-    if (bytes) return bytes;
-    for (const k of keys('', page)) {
-      const match = indices.get(k);
-      if (match) return match;
-    }
-  };
 }
 
 const level = { broken: 0, review: 1, fixed: 2 };
@@ -114,7 +87,7 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
   const { build, bytes } = proposedBuild(ctx, trial);
   const now = routes(build, config);
   const then = old ? routes(old, config) : undefined;
-  const destination = uniqueDestinations(build);
+  const destination = pageDestinations(full ? old : undefined, build, now, config);
   const statsNow = stats(build);
   const scope = { build: 0, saved: 0, tab: 0, visit: 0 };
   const report: Report = {
@@ -369,6 +342,15 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
   // When a recorded document corroborates a broken saved link, keep the
   // repair and both sources on a single finding. Preserve the raw replay.
   const savedPages = new Map<string, Finding>();
+  function literalMatch(from: string, path: string | undefined) {
+    if (!path || from === path || from.length + path.length + 5 > 1000) return '';
+    try {
+      return redirectPath(path, ctx);
+    } catch {
+      // The filename can be served as-is but may not fit a literal Pages rule.
+      return '';
+    }
+  }
   function replay(
     category: Exclude<Category, 'build'>,
     pathname: string,
@@ -410,7 +392,7 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
             : 'This address appears on the previous homepage. Its earlier status is unknown.';
     if (category === 'saved' && !ref && prior?.status !== 'pass')
       explanation = 'You marked this as a link that must keep working.';
-    let nextStep = advice(reason);
+    const nextStep = advice(reason);
     const issue: Finding = {
       category,
       path: checked.path,
@@ -425,7 +407,24 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
       via: checked.via,
       ...(ref ? witness(ref) : {}),
     };
-    if (changed) {
+    if (checked.alternative) {
+      issue.alternative = checked.alternative;
+      if (
+        category === 'saved' &&
+        !hash &&
+        trial.redirects.some((rule) => rule.from === checked.path)
+      ) {
+        const to = literalMatch(pathname, checked.alternative.path);
+        if (to) issue.retryRedirect = to;
+      }
+      issue.explanation =
+        'The link still opens. Another address ' +
+        (checked.alternative.evidence === 'bytes'
+          ? 'serves an exact copy of the previous page.'
+          : 'matches the previous title, main heading and language.');
+      issue.advice =
+        'Compare the destinations. If the change was intentional, keep the current route.';
+    } else if (changed) {
       issue.title = isVersioned(pathname)
         ? 'Versioned asset was overwritten'
         : 'One URL serves two versions';
@@ -434,15 +433,10 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
     } else if (category === 'saved') {
       if (reason === 'Anchor not found') issue.title = 'Page opens, but the section is gone';
       if (!checked.target && config.cloudflare && old && oldName && old.scan.pages.has(oldName)) {
-        const target = destination(old, oldName);
-        let to = target ? sourcePath(target, config) : '';
+        const candidate = destination.match(oldName);
         try {
           const from = redirectPath(pathname, ctx);
-          if (
-            to === from ||
-            (to && (now.trace(to).status !== 'pass' || now.trace(to).target !== target))
-          )
-            to = '';
+          const to = literalMatch(from, candidate?.path);
           if (!trial.redirects.some((pair) => pair.from === from)) issue.redirect = { from, to };
           if (to)
             issue.advice =
@@ -463,17 +457,10 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
     add(issue);
   }
   for (const { pathname, hash } of parseWatchList(ctx.settings.mustWork, config)) {
-    const result = now.trace(pathname, hash);
+    const prior = full ? then?.trace(pathname, hash) : undefined;
+    const result = destination.assess(prior, now.trace(pathname, hash), hash);
     report.watches.push(result);
-    replay(
-      'saved',
-      pathname,
-      hash,
-      full ? then?.trace(pathname, hash) : undefined,
-      result,
-      undefined,
-      true
-    );
+    replay('saved', pathname, hash, prior, result, undefined, true);
   }
   if (old && then) {
     if (full)
@@ -482,7 +469,15 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
         const path = sourcePath(file, config),
           prior = then.trace(path);
         if (prior.status === 'pass')
-          replay('saved', path, '', prior, now.trace(path), undefined, true);
+          replay(
+            'saved',
+            path,
+            '',
+            prior,
+            destination.assess(prior, now.trace(path)),
+            undefined,
+            true
+          );
       }
     for (const ref of old.scan.refs) {
       if (!ref.pathname) continue;
@@ -512,13 +507,22 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
         }
         continue;
       }
-      replay(navigation ? 'saved' : 'tab', ref.pathname, ref.hash, prior, result, ref, full);
+      replay(
+        navigation ? 'saved' : 'tab',
+        ref.pathname,
+        ref.hash,
+        prior,
+        navigation ? destination.assess(prior, result, ref.hash) : result,
+        ref,
+        full
+      );
     }
   }
   for (const item of visit?.requests ?? []) {
     const { pathname, type, order } = item;
     const prior = full ? then?.trace(pathname) : undefined;
-    const result = resource(now.trace(pathname), type);
+    const raw = resource(now.trace(pathname), type);
+    const result = type === 'document' ? destination.assess(prior, raw) : raw;
     const changed =
       result.status === 'pass' && changedURL(old, build, prior?.target, result.target);
     report.replay.push({
@@ -549,11 +553,19 @@ export function review(ctx: Context, trial: Trial = emptyTrial(), previous?: Tot
       f.explanation =
         'The old booking page requests this script when the customer chooses a seat. Only the replacement script is in the new build.';
     }
-    if (ctx.demo && f.path === '/tickets/' && f.category === 'saved') {
+    if (ctx.demo && !f.alternative && f.path === '/tickets/' && f.category === 'saved') {
       f.title = 'The old ticket link stops working';
       f.explanation = 'A customer following a link in an old email will miss the new fares page.';
     }
   }
   report.notes = [...new Set(report.notes)];
-  return { report, resolver: now };
+  const resolver = {
+    ...now,
+    inspect(input: string) {
+      const { pathname, hash } = plainPath(input.trim(), config);
+      const prior = full ? then?.trace(pathname, hash) : undefined;
+      return destination.assess(prior, now.trace(pathname, hash), hash);
+    },
+  };
+  return { report, resolver };
 }

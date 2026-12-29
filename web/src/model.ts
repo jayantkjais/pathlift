@@ -9,7 +9,12 @@ export interface Build {
 export type Category = 'build' | 'saved' | 'tab' | 'visit';
 export type Severity = 'broken' | 'review' | 'fixed';
 export type Result = 'pass' | 'broken' | 'review';
+export interface PageMatch {
+  path: string;
+  evidence: 'bytes' | 'heading';
+}
 export interface Finding {
+  alternative?: PageMatch;
   category: Category;
   status: Severity;
   history: 'new' | 'existing' | 'recovered' | 'unverified' | 'current';
@@ -28,6 +33,7 @@ export interface Finding {
   before?: string;
   after?: string;
   redirect?: { from: string; to: string };
+  retryRedirect?: string;
   retain?: { file: string; size: number };
 }
 export interface Match {
@@ -41,6 +47,7 @@ export interface Trial {
 }
 export const emptyTrial = (): Trial => ({ redirects: [], keep: [] });
 export interface Check {
+  alternative?: PageMatch;
   path: string;
   end: string;
   target?: string;

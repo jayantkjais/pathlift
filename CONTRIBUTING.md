@@ -29,6 +29,7 @@ If the shipped page changed, run `cp dist/index.html ../docs/index.html` from `w
 | Do the builds appear to belong together? | [Identity checks](web/src/identity.ts) |
 | What might an older tab request after release? | [Markup and CSS](web/src/scan.ts), [JavaScript dependency graph](web/src/modules.ts) |
 | What would a static host serve? | [Pages rules](web/src/pages.ts), [route checks](web/src/trace.ts) |
+| Does a working link still open the expected page? | [Page matching](web/src/destination.ts), [positive and negative cases](web/tests/destination.test.mjs) |
 | How does release timing change the result? | [Deployment positions](web/src/boundary.ts), [tests against exhaustive replay](web/tests/timings.test.mjs) |
 | When would a new tab lose a file during rollback? | [Worked example](web/REHEARSAL.md), [reverse checks](web/src/rollback.ts), [overlap tests](web/tests/rollback.test.mjs) |
 | Can a repair be exported safely? | [Worker session](web/src/worker.ts), [trial and patch](web/src/trial.ts), [real Chrome test](web/browser/old-tab.mjs) |

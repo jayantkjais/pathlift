@@ -718,6 +718,7 @@ export class Workspace {
         ['Before', f.before],
         ['Rule', f.via],
         ['Now', f.after],
+        ['Match', f.alternative?.path],
       ])
         if (value) dl.append(ui('dt', '', name!), ui('dd', '', ui('code', '', value)));
       if (f.visitStep) {
@@ -754,6 +755,25 @@ export class Workspace {
           },
           'secondary accent',
           'archive-restore'
+        )
+      );
+    }
+    // Only replace a redirect the user added to this trial. A matched page
+    // never gives permission to override an existing rule or a live path.
+    const alternative = f.retryRedirect;
+    if (alternative) {
+      detail.append(
+        button(
+          'Try matching page',
+          () => {
+            const t = editTrial(this.r);
+            const rule = t.redirects.find((item) => item.from === f.path)!;
+            rule.to = alternative;
+            this.trialTargets.set(rule.from, rule.to);
+            this.commit(t);
+          },
+          'secondary accent',
+          'arrow-right'
         )
       );
     }
@@ -857,9 +877,21 @@ export class Workspace {
       ['Rule', check.via],
       ['Destination', check.end === check.path ? '' : check.end],
       ['Served file', check.target],
+      ['Match', check.alternative?.path],
     ])
       if (value) dl.append(ui('dt', '', name!), ui('dd', '', ui('code', '', value)));
     out.append(dl);
+    if (check.alternative) {
+      out.append(
+        ui(
+          'p',
+          'note',
+          check.alternative.evidence === 'bytes'
+            ? 'The matching address serves an exact copy of the previous page. Check which page visitors should reach.'
+            : 'The matching address has the old title, main heading and language. Confirm that the current destination is intentional.'
+        )
+      );
+    }
   }
   private details() {
     const r = this.r;

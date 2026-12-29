@@ -170,7 +170,21 @@ await withBrowser(async (browser, dir) => {
       .first()
       .click();
     await p.getByText('1 failure to fix', { exact: true }).waitFor();
+    // A reachable homepage should not make every moved page look repaired.
+    const redirect = p.locator('.redirect input');
+    assert.equal(await redirect.inputValue(), '/fares/');
+    await redirect.fill('/');
     await click(p, 'Try redirect');
+    await p.getByText('1 item to review', { exact: true }).waitFor();
+    assert.match(await p.locator('.case').innerText(), /This link may open the wrong page/);
+    assert.match(await p.locator('.case .paths').innerText(), /\/fares\//);
+    await checkWidth(p);
+    await click(p, 'Test a URL');
+    await press(p, 'Test path');
+    await p.locator('#trace-result .review').waitFor();
+    assert.match(await p.locator('#trace-result').innerText(), /\/fares\//);
+    await click(p, 'Findings');
+    await press(p, 'Try matching page');
     await p.getByText('No failures in this trial', { exact: true }).waitFor();
     await checkWidth(p);
     await click(p, 'Test a URL');

@@ -57,6 +57,14 @@ In **Host settings**, choose Cloudflare Pages, GitHub Pages, a static server or 
 
 If the builds appear unrelated, Pathlift pauses and shows the evidence. It compares canonical hosts, site names, page paths, headings and file fingerprints where available. Check the selected export before continuing. A redesign can trigger the same warning as a wrong ZIP.
 
+## Can a working redirect still be wrong?
+
+Try the ferry example again. Keep the previous script. This time replace `/fares/` in the redirect field with `/` and select **Try redirect**. The homepage loads, but a passenger looking for fares has landed on the wrong page.
+
+Pathlift shows both the file that opens and the address where it found the original page. Choose **Try matching page**, then inspect the new rule under **Review patch**.
+
+With two complete builds, Pathlift looks for a unique copy of the old page. It also checks for a unique match on title, first heading and language when the bytes differ. A mismatch asks for review. An intentional redirect can be valid. Pathlift leaves existing routes alone and only offers to revise a rule you added in this trial.
+
 ## How replay works
 
 For five observed requests, there are six places to insert a deployment. A request before the switch has already loaded. A request after it must resolve against the candidate. When a recorded source has one unambiguous replacement reference, Pathlift follows the new path if the new source loads in time. Otherwise it keeps the recorded path.

@@ -138,6 +138,7 @@
 </details>
 <details id="guide-repair">
 <summary>Try and apply a repair</summary>
+<p>A redirect can work and still send people to the wrong page. When both builds are available, Pathlift checks for a unique copy of the old page at a different address. Compare <strong>Now</strong> with <strong>Match</strong>. If you added the redirect in this trial, choose <strong>Try matching page</strong> to check the alternative instead.</p>
 <p>A missing old address can sometimes be redirected. A missing versioned asset can often be kept for older tabs. Try one change at a time and review the new result. A trial never touches the originals.</p>
 <p>The patch ZIP contains only the assets you choose and, for redirects, a replacement <code>_redirects</code> file that starts with your new rules and retains the existing rules below them.</p>
 <p>Inspect the patch. Only keep old scripts you trust and still want to serve. Merge the contents into a <strong>copy</strong> of the new build. Check that copy again and test a preview deployment before publishing. The patch is not a full website.</p>
