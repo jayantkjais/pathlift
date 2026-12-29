@@ -1,9 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-labelledby="title">
-  <title id="title">A browser page under inspection</title>
-  <rect x="2" y="2" width="92" height="92" rx="20" fill="#173e53"/>
-  <rect x="19" y="22" width="55" height="44" rx="6" fill="none" stroke="#dcf4ff" stroke-width="3"/>
-  <path d="M20 34h53m-45 8h15m-15 8h12" fill="none" stroke="#a1d5e8" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="58" cy="57" r="12" fill="#173e53" stroke="#ffdda2" stroke-width="3.5"/>
-  <path d="m67 66 10 10" stroke="#ffdda2" stroke-width="4" stroke-linecap="round"/>
-  <path d="m53 57 3 3 6-7" fill="none" stroke="#ffdda2" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none" role="img" aria-labelledby="label">
+  <title id="label">A path leaves the page</title>
+  <style>
+    @media(prefers-reduced-motion:no-preference){
+      #path{stroke-dasharray:86;animation:run .84s .16s ease-out backwards}
+      @keyframes run{from{stroke-dashoffset:86}}
+    }
+  </style>
+  <path d="M6 17h51v56H6z" fill="#103366" stroke="#60a0ea" stroke-width="3"/>
+  <path d="M12 22h40v45H12z" stroke="#e0eaff" stroke-width="3"/>
+  <path id="path" d="M22 43l11 11L71 10" stroke="#9fd44a" stroke-width="9"/>
+  <path d="M47 9h25v25" stroke="#9fd44a" stroke-width="7"/>
 </svg>
