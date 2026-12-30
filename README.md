@@ -6,31 +6,31 @@
 <p align="center">
   <a href="https://jayantkjais.github.io/pathlift/"><strong>Open the checker</strong></a> ·
   <a href="https://github.com/jayantkjais/pathlift/releases/latest/download/Pathlift.html">Run offline</a> ·
-  <a href="https://jayantkjais.github.io/pathlift/#rollback">Rehearse a rollback</a> ·
+  <a href="https://jayantkjais.github.io/pathlift/#booking">Replay a broken booking</a> ·
   <a href="CLI.md">Python CLI</a> ·
   <a href="https://github.com/jayantkjais/pathlift/actions/workflows/tests.yml">Tests</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
-A passenger opens the booking page. You publish a new build. They click **Check available seats** and the old page asks for a JavaScript file you just removed. Refreshing fixes it for you. The passenger still loses their place.
+A passenger opens a booking page. You deploy a new version. When they click **Check available seats**, their tab asks for a JavaScript file the new build no longer ships. You see a working site. They see no seats.
 
-Pathlift checks a static site before you deploy. Give it the previous build and the new one to find requests that can still come from old tabs. Add a recorded visit to see **when** a release would interrupt it. Try a repair in memory, then download just the files you chose. Switch to **Rollback** to check the other direction.
+**Pathlift** checks two static builds in your browser. Give it the old and new folders or ZIPs. Add a network recording to see which click would fail, test a fix in memory, and download a patch. You can also [try the same visit during a rollback](https://jayantkjais.github.io/pathlift/#rollback).
 
 <p align="center">
-  <a href="https://jayantkjais.github.io/pathlift/">
+  <a href="https://jayantkjais.github.io/pathlift/#booking">
     <picture>
-      <source media="(max-width: 510px) and (prefers-color-scheme: dark)" srcset="docs/brand/deploy-phone-dark.png">
-      <source media="(max-width: 510px)" srcset="docs/brand/deploy-phone-light.png">
-      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/deploy-dark.png">
-      <img src="docs/brand/deploy-light.png" width="960" alt="The booking page has loaded. A deploy removes the seats script before the passenger requests it. Open the interactive example.">
+      <source media="(max-width: 510px) and (prefers-color-scheme: dark)" srcset="docs/brand/booking-phone-dark.png">
+      <source media="(max-width: 510px)" srcset="docs/brand/booking-phone-light.png">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/booking-dark.png">
+      <img src="docs/brand/booking-light.png" width="840" alt="The booking page has loaded. A deploy removes the seats script before the passenger requests it. Open the interactive example.">
     </picture>
   </a>
 </p>
 
 ## Try the ferry booking
 
-1. [Open Pathlift](https://jayantkjais.github.io/pathlift/). Move the release slider one step left. The new booking page loads in time to request the new script.
-2. Move it back between **Booking** and **Seats**. The old script is missing. Open the example report and select **Visit replay**.
+1. [Open the recorded visit](https://jayantkjais.github.io/pathlift/#booking). The release lands between **Booking** and **Seats**. The old tab requests `seats.39a1dc8f.js` and gets no file.
+2. Move the release slider one step left. The new booking page loads in time to request the new script. Move it back to reproduce the failure.
 3. Under **Findings**, choose **Keep previous file**. All six deployment points now pass for this visit. An old ticket link still fails separately.
 4. Try the suggested redirect from `/tickets/` to `/fares/`. Use **Test a URL** to check the old address. Review the two files in the patch before downloading.
 

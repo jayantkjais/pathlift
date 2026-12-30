@@ -47,6 +47,9 @@ function watch(page) {
 }
 async function first(p) {
   await p.locator('#trip li').first().waitFor();
+  const footer = p.locator('footer');
+  assert.doesNotMatch(await footer.innerText(), /\b\d+\.\d+\.\d+\b/);
+  assert.equal(await footer.locator('button, a').count(), 3);
   assert.equal(await p.locator('#trip li').count(), 5);
   assert.match(await p.locator('#sample-result').innerText(), /breaks/);
   await checkWidth(p);
@@ -71,6 +74,19 @@ await withBrowser(async (browser, dir) => {
     ctx.on('request', (req) => {
       if (req.url().startsWith('http')) network.push(new URL(req.url()).origin);
     });
+    await p.goto(offline + '#booking');
+    const booking = p.locator('.range-field input');
+    await booking.waitFor();
+    assert.equal(await booking.inputValue(), '3');
+    assert.ok(await booking.evaluate((el) => el === document.activeElement));
+    assert.match(await p.locator('.visit-out').innerText(), /1 request fails/);
+    await booking.press('ArrowLeft');
+    assert.match(await p.locator('.visit-out').innerText(), /remaining paths resolve/);
+    await checkWidth(p);
+    await press(p, 'Check your site');
+    await first(p);
+    assert.equal(p.url(), offline);
+    await p.goto('about:blank');
     await p.goto(offline + '#redirect');
     await p.getByText('1 item to review', { exact: true }).waitFor();
     assert.equal(await p.evaluate(() => document.activeElement.id), 'report-title');
