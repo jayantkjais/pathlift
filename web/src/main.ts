@@ -5,7 +5,7 @@ import type { Message, Command, Job } from './protocol.ts';
 import type { Report } from './model.ts';
 import { picker, selectionName } from './pick.ts';
 import { bindExample } from './replay.ts';
-import { Workspace } from './workspace.ts';
+import { Workspace, type StartView } from './workspace.ts';
 
 declare const __WORKER__: string;
 type Screen = 'working' | 'start' | 'mismatch' | 'workspace';
@@ -13,7 +13,12 @@ let state: Screen = 'start';
 let worker: Worker | undefined;
 let demo: Report | undefined;
 let running: Command['cmd'] | undefined;
-let demoView: 'deployment' | 'rollback' | 'redirect' | undefined;
+const examples = new Map<string, StartView | 'redirect'>([
+  ['#booking', 'replay'],
+  ['#rollback', 'rollback'],
+  ['#redirect', 'redirect'],
+]);
+let demoView: StartView | 'redirect' | undefined;
 let timeout: number | undefined;
 let mode = 'files';
 const input = (id: string) => by<HTMLInputElement>(id);
@@ -33,7 +38,7 @@ theme.onclick = () => showTheme(document.documentElement.dataset.theme !== 'dark
 function display(next: Screen) {
   for (const view of ['start', 'working', 'mismatch', 'workspace']) by(view).hidden = next !== view;
   state = next;
-  if (next === 'start' && ['#rollback', '#redirect'].includes(location.hash)) {
+  if (next === 'start' && examples.has(location.hash)) {
     // Returning home should make a refresh open the checker again.
     history.replaceState(null, '', location.href.split('#')[0]);
   }
@@ -206,13 +211,9 @@ by('setup').onsubmit = (e) => {
     fail((error as Error).message);
   }
 };
-function showReport(
-  r: Report,
-  first: boolean,
-  direction: 'deployment' | 'rollback' = 'deployment'
-) {
+function showReport(r: Report, first: boolean, view: StartView = 'deployment') {
   if (state !== 'workspace') display('workspace');
-  if (first) desk.begin(r, r.demo ? Number(input('position').value) : undefined, direction);
+  if (first) desk.begin(r, r.demo ? Number(input('position').value) : undefined, view);
   else {
     desk.update(r);
     announce('Trial checked. ' + r.totals.broken + ' broken. ' + r.totals.review + ' to review.');
@@ -359,5 +360,4 @@ by('example').onclick = () => {
 };
 startExample();
 // A shared example only opens on a fresh load, never over a visitor's report.
-if (location.hash === '#rollback') demoView = 'rollback';
-if (location.hash === '#redirect') demoView = 'redirect';
+demoView = examples.get(location.hash);

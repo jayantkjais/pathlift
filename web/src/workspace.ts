@@ -101,6 +101,8 @@ type Actions = {
   reset: () => void;
   recheck: () => void;
 };
+export type StartView = 'deployment' | 'rollback' | 'replay';
+
 export class Workspace {
   private send: Actions['send'];
   private back: Actions['back'];
@@ -128,15 +130,15 @@ export class Workspace {
     this.reset = actions.reset;
     this.recheck = actions.recheck;
   }
-  begin(r: Report, cut?: number, direction: 'deployment' | 'rollback' = 'deployment') {
-    this.tab = 'findings';
+  begin(r: Report, cut?: number, view: StartView = 'deployment') {
+    this.tab = view === 'replay' && r.replay.length ? 'replay' : 'findings';
     this.clearFilters();
     this.openCases.clear();
     this.trialTargets.clear();
     this.cut = cut ?? criticalCut(r.replay);
     this.address = r.watches[0]?.path ?? '';
     this.lastFocus = '';
-    this.update(r, direction);
+    this.update(r, view);
   }
   get hasTrial() {
     return !!this.r && changes(this.r.plan.trial) > 0;
@@ -202,7 +204,7 @@ export class Workspace {
         break;
     }
   }
-  update(r: Report, initial?: 'deployment' | 'rollback') {
+  update(r: Report, initial?: StartView) {
     this.r = r;
     // A repair can clear this point but leave failures elsewhere in the visit.
     if (this.atPoint) this.clearFilters();
@@ -303,7 +305,11 @@ export class Workspace {
     const heading = r.rollback ? this.directions(head, title, initial === 'rollback') : title;
     if (initial) {
       window.scrollTo(0, 0);
-      focus(heading);
+      const slider = this.body.querySelector<HTMLInputElement>('input[type=range]');
+      if (initial === 'replay' && slider) {
+        slider.scrollIntoView({ block: 'center' });
+        focus(slider);
+      } else focus(heading);
     } else if (this.lastFocus) {
       const target = by(this.lastFocus);
       if (matchMedia('(max-width: 850px)').matches) {
