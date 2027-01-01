@@ -1,13 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none" role="img" aria-labelledby="label">
-  <title id="label">A path leaves the page</title>
-  <style>
-    @media(prefers-reduced-motion:no-preference){
-      #path{stroke-dasharray:86;animation:run .5s ease-out backwards}
-      @keyframes run{from{stroke-dashoffset:22}}
-    }
-  </style>
-  <path d="M6 17h51v56H6z" fill="#103366" stroke="#60a0ea" stroke-width="3"/>
-  <path d="M12 22h40v45H12z" stroke="#e0eaff" stroke-width="3"/>
-  <path id="path" d="M22 43l11 11L71 10" stroke="#9fd44a" stroke-width="9"/>
-  <path d="M47 9h25v25" stroke="#9fd44a" stroke-width="7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="label">
+  <title id="label">Pathlift</title>
+  <path fill="#3267ec" d="M2 21q0-5 5-5h42v41q0 5-5 5H7q-5 0-5-5z"/>
+  <path fill="#79b8ff" d="M13 33h12l24-17H7q-5 0-5 5v11l11 12z"/>
+  <path fill="#122b50" d="M2 32V21l23 12 24-17v10L24 48z"/>
+  <path fill="#d4fc68" d="M35 3h27v27l-9-9-29 30L2 30V16l22 21 22-23z"/>
 </svg>

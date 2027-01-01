@@ -74,6 +74,35 @@ await withBrowser(async (browser, dir) => {
     ctx.on('request', (req) => {
       if (req.url().startsWith('http')) network.push(new URL(req.url()).origin);
     });
+    await p.goto(offline + '#specimen');
+    await first(p);
+    const ferry = p.locator('#position');
+    assert.ok(await ferry.evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    }), 'The ferry link should open on the timeline');
+    const jump = controls(p, 'Try the ferry example');
+    assert.equal(await jump.isVisible(), width <= 940);
+    if (width < 500) await jump.tap();
+    else if (width <= 940) await jump.press('Enter');
+    if (width <= 940) assert.equal(await p.evaluate(() => document.activeElement.id), 'position');
+    await ferry.press('Home');
+    assert.equal(await ferry.getAttribute('aria-valuetext'), 'Before home');
+    await ferry.press('End');
+    assert.match(await p.locator('#sample-result').innerText(), /finishes first/);
+    await press(p, 'Reset example');
+    assert.equal(await ferry.inputValue(), '3');
+    if (width === 320) {
+      // Enlarging type must not make the stop buttons overlap.
+      await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      await checkWidth(p);
+      assert.ok(await p.locator('.stop-label').evaluateAll((labels) => {
+        const boxes = labels.map((el) => el.getBoundingClientRect());
+        return boxes.every((box, i) => !i || boxes[i - 1].right <= box.left || boxes[i - 1].bottom <= box.top);
+      }));
+      await p.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    }
+    await p.goto('about:blank');
     await p.goto(offline + '#booking');
     const booking = p.locator('.range-field input');
     await booking.waitFor();
