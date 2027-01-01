@@ -62,7 +62,7 @@
 }
 #report-title,
 #rollback-title {
-  font-size: clamp(2.15rem, 4.6vw, 3.6rem);
+  font-size: clamp(2rem, 4.3vw, 3.2rem);
   line-height: 1.1;
   margin: 0.6rem 0 0.78rem;
 }
@@ -589,7 +589,7 @@
 .request-list .step-result {
   font-size: 0.875rem;
 }
-@media (max-width: 1000px) {
+@container checker (max-width: 58.75rem) {
   .report-grid {
     gap: 1.5rem;
     grid-template-columns: minmax(0, 1fr) 16.8rem;
@@ -601,7 +601,7 @@
     gap: 0 1.2rem;
   }
 }
-@media (max-width: 850px) {
+@container checker (max-width: 50rem) {
   .report-counts .timing-jump {
     justify-content: flex-start;
     text-align: left;
@@ -635,7 +635,7 @@
     flex: 1;
   }
 }
-@media (max-width: 600px) {
+@container checker (max-width: 35rem) {
   #workspace {
     padding-block: 0.55rem 2rem;
   }
@@ -749,7 +749,7 @@
     padding: 1.1rem;
   }
 }
-@media (max-width: 410px) {
+@container checker (max-width: 23.25rem) {
   .tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -928,7 +928,7 @@
   margin: 0.2rem 0 0.55rem;
   max-width: 64ch;
 }
-@media (max-width: 785px) {
+@container checker (max-width: 46rem) {
   .report-top:has(.direction) {
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -941,7 +941,7 @@
     min-height: 2.75rem;
   }
 }
-@media (max-width: 520px) {
+@container checker (max-width: 30rem) {
   .direction button {
     padding-inline: 0.48rem;
     font-size: 0.86rem;
@@ -960,7 +960,7 @@
     margin-bottom: 1.2rem;
   }
 }
-@media (max-width: 365px) {
+@container checker (max-width: 20.5rem) {
   .direction .icon {
     display: none;
   }
@@ -972,6 +972,29 @@
   }
 }
 
+@container checker (max-width: 17rem) {
+  .direction,
+  .release-rail {
+    flex-direction: column;
+  }
+  .release-rail li {
+    border-top: 0;
+    border-left: 0.3rem solid var(--line);
+    text-align: left;
+    padding: 0.1rem 0.4rem;
+  }
+  .release-rail strong {
+    display: inline;
+    margin-left: 0.45rem;
+  }
+  .release-controls {
+    padding-inline: 0.65rem;
+  }
+  .tabs,
+  .request-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media print {
   .bar,
   .bottom,

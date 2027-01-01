@@ -101,6 +101,7 @@ export function bindExample(list: Replay[]) {
   });
   function update() {
     const cut = Number(range.value);
+    range.style.setProperty('--crossing', (100 * cut) / list.length + '%');
     const { first, current } = afterDeploy(list, cut);
     range.setAttribute(
       'aria-valuetext',

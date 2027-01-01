@@ -1,7 +1,7 @@
 {
   "name": "pathlift-web",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.5.3",
   "type": "module",
   "license": "MIT",
   "description": "Rehearse a static deployment using builds, bookmarks and browser recordings",

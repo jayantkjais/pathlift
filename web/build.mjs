@@ -11,6 +11,8 @@ const policyHash = (s) =>
 const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const { version } = JSON.parse(await read('package.json'));
 const options = {
+  // esbuild can retain the caller's directory when started outside web/.
+  absWorkingDir: process.cwd(),
   bundle: true,
   write: false,
   format: 'iife',
@@ -62,9 +64,11 @@ const fonts =
   '\n@font-face{font-family:"JetBrains Mono";font-weight:400;font-display:swap;src:url(data:font/woff2;base64,' +
   (await b64('fonts/jetbrains-mono.woff2')) +
   ') format("woff2")}';
+const ferry = await b64('src/ferry.svg');
+const styles = (await read('src/app.css')).replace('__FERRY__', ferry);
 const css = (
   await transform(
-    fonts + '\n' + (await read('src/app.css')) + '\n' + (await read('src/report.css')),
+    fonts + '\n' + styles + '\n' + (await read('src/report.css')),
     { loader: 'css', minify: true, target: ['chrome110', 'firefox115', 'safari16.4'] }
   )
 ).code;

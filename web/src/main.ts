@@ -35,10 +35,15 @@ showTheme(automatic.matches);
 automatic.onchange = () => showTheme(automatic.matches);
 theme.onclick = () => showTheme(document.documentElement.dataset.theme !== 'dark');
 
+by('jump-example').onclick = () => {
+  by('specimen').scrollIntoView({ block: 'start' });
+  focus(input('position'));
+};
+
 function display(next: Screen) {
   for (const view of ['start', 'working', 'mismatch', 'workspace']) by(view).hidden = next !== view;
   state = next;
-  if (next === 'start' && examples.has(location.hash)) {
+  if (next === 'start' && (examples.has(location.hash) || location.hash === '#specimen')) {
     // Returning home should make a refresh open the checker again.
     history.replaceState(null, '', location.href.split('#')[0]);
   }
